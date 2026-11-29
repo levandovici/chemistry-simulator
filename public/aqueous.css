@@ -5,7 +5,7 @@
   gap: 18px;
 }
 .stockroom { padding: 20px; min-width: 0; }
-.stock-heading, .reagent-heading, #heat-controls { display: flex; align-items: center; gap: 12px; }
+.stock-heading, .reagent-heading { display: flex; align-items: center; gap: 12px; }
 .stock-heading { justify-content: space-between; margin-bottom: 16px; }
 .stock-key { font-size: .8rem; color: var(--muted); }
 .stock-key::before {
@@ -59,8 +59,10 @@ button.element[aria-pressed=true] { color: white; background: #265447; border-co
 .solution-metrics small { display: block; color: #d4e3d6; }
 .solution-metrics strong { font: 650 1.12rem ui-monospace, monospace; }
 .bench-controls { padding: 16px 18px; }
-#heat-controls { align-items: end; }
-#heat-controls label { min-width: 0; flex: 1; }
+.bench-controls fieldset { display: flex; align-items: end; gap: 12px; }
+.bench-controls fieldset label { min-width: 0; flex: 1; }
+.bench-controls fieldset button { min-width: 132px; }
+#water-form { margin-top: 10px; }
 .notebook, .archive-run { margin-top: 18px; }
 .notebook { padding: 18px 20px; }
 .notebook h2 { margin-bottom: 12px; }

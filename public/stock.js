@@ -10,6 +10,7 @@ export const stocks = {
 export const maxActions = 32
 
 export function describe(action) {
+  if (action.type === 'dilute') return 'Add ' + action.grams + ' g pure water at 25 °C'
   if (action.type === 'temperature') return 'Set temperature to ' + action.celsius + ' °C'
   return 'Add ' + action.mmol + ' mmol ' + stocks[action.stock].name.toLowerCase()
 }

@@ -5,13 +5,19 @@ import { maxActions, stocks } from './public/stock.js'
 
 const asset = path => readFile(new URL(import.meta.resolve('phreeqc_yldev/dist/' + path)))
 const digest = data => createHash('sha256').update(data).digest('hex')
-const [database, binary] = await Promise.all([asset('database/phreeqc.dat'), asset('phreeqc.wasm')])
-const provenance = {
-  model: 'matter-lab-aqueous-1',
-  engine: 'IPhreeqc / phreeqc_yldev 0.1.0',
-  engineSha256: digest(binary),
-  database: 'phreeqc.dat',
-  databaseSha256: digest(database),
+let model
+async function loadModel() {
+  const [database, binary] = await Promise.all([asset('database/phreeqc.dat'), asset('phreeqc.wasm')])
+  return {
+    database: database.toString('utf8'),
+    provenance: {
+      model: 'matter-lab-aqueous-1',
+      engine: 'IPhreeqc / phreeqc_yldev 0.1.0',
+      engineSha256: digest(binary),
+      database: 'phreeqc.dat',
+      databaseSha256: digest(database),
+    },
+  }
 }
 
 export class InvalidExperiment extends Error {}
@@ -32,7 +38,10 @@ function validate(actions) {
     if (action?.type === 'temperature' && inRange(action.celsius, 5, 60)) {
       return { type: 'temperature', celsius: action.celsius }
     }
-    throw new InvalidExperiment('Choose a stocked reagent (0.01–10 mmol) or a temperature from 5–60 °C.')
+    if (action?.type === 'dilute' && inRange(action.grams, 1, 1000)) {
+      return { type: 'dilute', grams: action.grams }
+    }
+    throw new InvalidExperiment('Choose a stocked reagent (0.01–10 mmol), water (1–1000 g), or temperature (5–60 °C).')
   })
 }
 
@@ -50,14 +59,26 @@ SOLUTION 1
   temp 25
   pH 7 charge
 END`]
+  const usesDilution = actions.some(action => action.type === 'dilute')
+  if (usesDilution) blocks.push('COPY solution 1 2\nEND')
   for (const [i, action] of actions.entries()) {
+    if (action.type === 'dilute') {
+      // Solution 2 is the original 1 kg water sample at 25 °C.
+      blocks.push(`MIX ${i + 1}\n  1 1\n  2 ${action.grams / 1000}\nSAVE solution 1\nEND`)
+      continue
+    }
     const change = action.type === 'add'
       ? `REACTION ${i + 1}\n  ${stocks[action.stock].formula} 1\n  ${action.mmol} millimoles`
       : `REACTION_TEMPERATURE ${i + 1}\n  ${action.celsius}`
     blocks.push(`USE solution 1\n${change}\nSAVE solution 1\nEND`)
   }
   const input = blocks.join('\n') + '\n'
-  const solver = await PhreeqC.create(database.toString('utf8'))
+  model ??= loadModel().catch(error => {
+    model = undefined
+    throw error
+  })
+  const { database, provenance } = await model
+  const solver = await PhreeqC.create(database)
   try {
     const readings = solver.run(input)
     const columns = ['pH', 'temp', 'mu', 'Na', 'Cl', 'Ca', 'K', 'Mg', 'C(4)', 'S(6)']
@@ -65,7 +86,12 @@ END`]
         readings.some(row => columns.some(key => !Number.isFinite(row[key])))) {
       throw new Error('Incomplete PHREEQC selected output')
     }
-    return { actions, provenance, inputSha256: digest(input), readings }
+    return {
+      actions,
+      provenance: usesDilution ? { ...provenance, model: 'matter-lab-aqueous-2' } : provenance,
+      inputSha256: digest(input),
+      readings,
+    }
   } finally {
     solver.destroy()
   }

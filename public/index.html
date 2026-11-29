@@ -35,12 +35,13 @@
           <div class="beaker-stage"><div class="glass" role="img" aria-label="Illustration of a clear aqueous sample"><div class="liquid"></div><div class="graduations"></div></div></div>
           <div class="solution-metrics"><div><small>pH</small><strong id="aq-ph">—</strong></div><div><small>Temp. (°C)</small><strong id="aq-temp">—</strong></div><div><small>Ionic str. (mol/kgw)</small><strong id="aq-mu">—</strong></div></div>
           <div class="bench-controls"><form id="heat-form"><fieldset id="heat-controls"><legend class="sr-only">Adjust temperature</legend><label>Temperature (°C)<input id="heat" type="number" value="25" min="5" max="60" step="any" required></label><button type="submit" class="secondary">Set temperature</button></fieldset></form>
+            <form id="water-form"><fieldset id="water-controls" disabled><legend class="sr-only">Dilute the solution</legend><label>Pure water at 25 °C (g)<input id="water" type="number" value="250" min="1" max="1000" step="any" required></label><button type="submit" class="secondary">Add water</button></fieldset></form>
             <div class="actions"><button type="button" class="primary" id="aq-save" disabled>Save run</button><button type="button" class="secondary" id="aq-reset">New run</button></div>
             <p id="aq-status" class="note" role="status">Preparing the water sample…</p>
           </div>
         </section>
       </div>
-      <section class="panel notebook"><h2>Bench notebook</h2><div class="notebook-scroll"><table><thead><tr><th>Step</th><th>Bench action</th><th>pH</th><th>Temp. (°C)</th><th>Ionic strength (mol/kgw)</th></tr></thead><tbody id="aq-log"></tbody></table></div></section>
+      <section class="panel notebook"><h2>Bench notebook</h2><div class="notebook-scroll"><table><thead><tr><th>Step</th><th>Bench action</th><th>pH</th><th>Temp. (°C)</th><th>Ionic strength (mol/kgw)</th></tr></thead><tbody id="aq-log"></tbody></table></div><p class="note" id="aq-totals"></p></section>
       <details class="panel model-notes"><summary>Solution model and units</summary><p>The beaker starts with 1 kg of pure water at 25 °C. PHREEQC dissolves each formula amount completely and equilibrates aqueous species after every step using phreeqc.dat. The vessel is closed to gas exchange and mineral precipitation is excluded. Ionic strength is reported per kilogram of water (mol/kgw). Replay checks all saved readings, including dissolved element totals, at the solver’s selected-output precision.</p></details>
     </section>
     <section id="bench" hidden>
@@ -78,7 +79,7 @@
       <details class="panel model-notes"><summary>Model and assumptions</summary><p>Pressure follows PV = nRT at fixed gas amount and volume. The imposed temperature ramp assumes a uniform gas temperature and neglects heat transfer lag. Dry air uses a representative average molar mass. The particle animation illustrates motion, and the numerical readings come from the thermodynamic equations. This chamber does not simulate chemical reactions or real-gas effects.</p></details>
     </section>
     <section id="archive" hidden>
-      <div class="intro"><div><p class="eyebrow">LAB RECORDS</p><h1>Experiment archive</h1><p class="subtitle">Review completed runs and reopen their measurements.</p></div></div>
+      <div class="intro"><div><p class="eyebrow">LAB RECORDS</p><h1>Experiment archive</h1><p class="subtitle">Runs are saved in this browser for this site. Open a run to review or replay it.</p></div></div>
       <div id="aq-records"></div><div id="records" class="panel"></div>
     </section>
   </main>

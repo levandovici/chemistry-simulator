@@ -79,7 +79,9 @@ async function solve(actions) {
 
 function setControls() {
   const full = current?.actions.length >= maxActions
-  get('dose-controls').disabled = get('heat-controls').disabled = busy || !current || full
+  for (const id of ['dose-controls', 'heat-controls', 'water-controls']) {
+    get(id).disabled = busy || !current || full
+  }
   get('aq-reset').disabled = busy
   get('aq-save').disabled = busy || !current?.actions.length || saved
 }
@@ -88,11 +90,18 @@ function journalRows(run) {
   return run.readings.map((reading, step) => {
     const row = node('tr')
     const action = step ? describe(run.actions[step - 1]) : 'Start with 1 kg pure water'
-    for (const value of [step, action, reading.pH.toFixed(4), reading.temp, reading.mu.toPrecision(5)]) {
+    for (const value of [step, action, reading.pH.toFixed(4), Number(reading.temp.toFixed(2)), reading.mu.toPrecision(5)]) {
       row.append(node('td', value))
     }
     return row
   })
+}
+
+function dissolvedTotals(reading) {
+  const elements = ['Na', 'Cl', 'Ca', 'K', 'Mg', 'C(4)', 'S(6)'].filter(key => reading[key] > 0)
+  if (!elements.length) return ''
+  const totals = elements.map(key => key + ' ' + (1000 * reading[key]).toPrecision(4))
+  return 'Dissolved totals (mmol/kg water) · ' + totals.join(' · ')
 }
 
 async function update(actions) {
@@ -105,9 +114,10 @@ async function update(actions) {
     const reading = next.readings.at(-1)
     get('aq-log').replaceChildren(...journalRows(next))
     get('aq-ph').textContent = reading.pH.toFixed(3)
-    get('aq-temp').textContent = reading.temp
+    get('aq-temp').textContent = Number(reading.temp.toFixed(2))
+    get('aq-totals').textContent = dissolvedTotals(reading)
     get('aq-mu').textContent = reading.mu.toPrecision(3)
-    get('heat').value = reading.temp
+    get('heat').value = Number(reading.temp.toFixed(2))
     current = next
     saved = false
     get('aq-status').textContent = actions.length === maxActions ? 'Step limit reached. Save this run.' :
@@ -161,6 +171,7 @@ function archiveCard(run) {
   table.append(get('aq-log').parentElement.tHead.cloneNode(true))
   table.createTBody().append(...rows)
   details.append(node('summary', 'Saved readings'), table,
+    node('p', dissolvedTotals(run.readings.at(-1))),
     node('p', run.provenance.engine + ' · ' + run.provenance.database))
   box.append(header, message, details)
   return box
@@ -200,6 +211,10 @@ export function initAqueous(refreshArchive) {
   get('heat-form').onsubmit = event => {
     event.preventDefault()
     update([...current.actions, { type: 'temperature', celsius: get('heat').valueAsNumber }])
+  }
+  get('water-form').onsubmit = event => {
+    event.preventDefault()
+    update([...current.actions, { type: 'dilute', grams: get('water').valueAsNumber }])
   }
   get('aq-reset').onclick = () => update([])
   get('aq-save').onclick = () => {

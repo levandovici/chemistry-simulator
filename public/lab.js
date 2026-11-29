@@ -1,5 +1,5 @@
-import { duration, gases, measure, version } from './physics.js?v=1.3.1'
-import { initAqueous, renderAqueousArchive } from './aqueous.js?v=1.3.1'
+import { duration, gases, measure, version } from './physics.js?v=1.4.0'
+import { initAqueous, renderAqueousArchive } from './aqueous.js?v=1.4.0'
 
 const get = id => document.getElementById(id)
 const form = get('settings')

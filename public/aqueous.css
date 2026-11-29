@@ -55,6 +55,8 @@ button.element[aria-pressed=true] { color: white; background: #265447; border-co
 .glass::before { content: ''; position: absolute; left: -6px; right: -2px; top: -4px; height: 5px; border-radius: 50%; background: #707a7f; border: 1px solid #d1dce0; }
 .liquid { position: absolute; inset: 34% 2px 2px; background: linear-gradient(90deg,#cbd9df2b,#e8eff345 25%,#b8c9d138); border-radius: 0 0 12px 12px / 0 0 8px 8px; }
 .liquid::before { content: ''; position: absolute; inset: -3px 0 auto; height: 6px; border-radius: 50%; background: #ebf3f54d; }
+.precipitate { position: absolute; left: 8%; right: 8%; bottom: 0; height: 5px; border-radius: 50% 50% 7px 7px; background: radial-gradient(ellipse at center,#fffdf2 0 35%,#d8d1ba 72%,#b8af98); box-shadow: 0 -1px 3px #ffffff88; }
+.precipitate[hidden] { display: none; }
 .graduations { position: absolute; inset: 13% 10px 12% auto; width: 17px; background: repeating-linear-gradient(0deg, transparent 0 9px,#eff5f8bb 9px 10px); }
 .beaker-stage { padding: 36px 0; }
 #solution-color, .backdrop-control {

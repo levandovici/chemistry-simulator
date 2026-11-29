@@ -41,14 +41,14 @@ test('static assets revalidate instead of using stale cached copies', async () =
   })
   try {
     await waitForServer(child)
-    const response = await fetch(origin + '/lab.js?v=1.3.1')
+    const response = await fetch(origin + '/lab.js?v=1.4.0')
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'no-cache, must-revalidate')
     const etag = response.headers.get('etag')
     assert.ok(etag)
     assert.equal((await response.arrayBuffer()).byteLength, Number(response.headers.get('content-length')))
 
-    const revalidated = await fetch(origin + '/lab.js?v=1.3.1', { headers: { 'If-None-Match': etag } })
+    const revalidated = await fetch(origin + '/lab.js?v=1.4.0', { headers: { 'If-None-Match': etag } })
     assert.equal(revalidated.status, 304)
     await revalidated.arrayBuffer()
 

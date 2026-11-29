@@ -8,20 +8,26 @@ const digest = data => createHash('sha256').update(data).digest('hex')
 // SYS returns all species active in this calculation, including trace species.
 // "elements" also returns redox subtotals, which are excluded from atom totals below.
 const contentsReport = `USER_PUNCH 1
--headings species_list element_list water_mol water_kg
+-headings species_list element_list water_mol water_kg solid_list
 -start
 10 total = SYS("aq", n, names$, kinds$, amounts)
 20 list$ = ""
 30 FOR i = 1 TO n
 40 IF amounts(i) > 0 THEN list$ = list$ + names$(i) + "=" + STR_E$(amounts(i),20,12) + "|"
 50 NEXT i
-60 PUNCH list$
+60 species$ = list$
 70 total = SYS("elements", n, names$, kinds$, amounts)
 80 list$ = ""
 90 FOR i = 1 TO n
 100 IF amounts(i) > 0 THEN list$ = list$ + names$(i) + "=" + STR_E$(amounts(i),20,12) + "|"
 110 NEXT i
-120 PUNCH list$, TOTMOLE("water"), TOT("water")
+120 elements$ = list$
+130 list$ = ""
+140 total = SYS("equi", n, names$, kinds$, amounts)
+150 FOR i = 1 TO n
+160 IF amounts(i) > 0 THEN list$ = list$ + names$(i) + "=" + STR_E$(amounts(i),20,12) + "|"
+170 NEXT i
+180 PUNCH species$, elements$, TOTMOLE("water"), TOT("water"), list$
 -end`
 
 function parseAmounts(list) {
@@ -104,6 +110,10 @@ SOLUTION 1
 END`]
   const usesDilution = actions.some(action => action.type === 'dilute')
   if (usesDilution || titrating) blocks.push('COPY solution 1 2\nEND')
+  const precipitating = !titrating
+  if (precipitating) blocks.push('EQUILIBRIUM_PHASES 1\n  Calcite 0 0\n  Gypsum 0 0\nEND')
+  const usePhases = precipitating ? 'USE equilibrium_phases 1\n' : ''
+  const savePhases = precipitating ? 'SAVE equilibrium_phases 1\n' : ''
   for (const [i, action] of actions.entries()) {
     if (action.type === 'prepare-acid') {
       blocks.push(`USE solution 1\nREACTION 1\n  HCl 1\n  ${titration.sampleMl * titration.mmolPerMl} millimoles\nSAVE solution 1\nEND`)
@@ -116,13 +126,13 @@ END`]
     }
     if (action.type === 'dilute') {
       // Solution 2 is the original 1 kg water sample at 25 °C.
-      blocks.push(`MIX ${i + 1}\n  1 1\n  2 ${action.grams / 1000}\nSAVE solution 1\nEND`)
+      blocks.push(`MIX ${i + 1}\n  1 1\n  2 ${action.grams / 1000}\n${usePhases}SAVE solution 1\n${savePhases}END`)
       continue
     }
     const change = action.type === 'add'
       ? `REACTION ${i + 1}\n  ${stocks[action.stock].formula} 1\n  ${action.mmol} millimoles`
       : `REACTION_TEMPERATURE ${i + 1}\n  ${action.celsius}`
-    blocks.push(`USE solution 1\n${change}\nSAVE solution 1\nEND`)
+    blocks.push(`USE solution 1\n${usePhases}${change}\nSAVE solution 1\n${savePhases}END`)
   }
   const input = blocks.join('\n') + '\n'
   const reportedInput = contentsReport + '\n' + input
@@ -134,7 +144,7 @@ END`]
   const solver = await PhreeqC.create(database)
   try {
     const output = solver.run(reportedInput)
-    const readings = output.map(({ species_list, element_list, water_mol, water_kg, ...reading }) => reading)
+    const readings = output.map(({ species_list, element_list, water_mol, water_kg, solid_list, ...reading }) => reading)
     const columns = ['pH', 'temp', 'mu', 'Na', 'Cl', 'Ca', 'K', 'Mg', 'C(4)', 'S(6)']
     if (titrating) columns.push('mass_H2O', 'charge')
     if (readings.length !== actions.length + 1 ||
@@ -149,11 +159,10 @@ END`]
       .filter(([name]) => /^[A-Z][a-z]?$/.test(name)))
     return {
       actions,
-      provenance: { ...provenance, model: titrating ? 'matter-lab-titration-1' :
-        usesDilution ? 'matter-lab-aqueous-2' : provenance.model },
+      provenance: { ...provenance, model: titrating ? 'matter-lab-titration-1' : 'matter-lab-aqueous-3' },
       inputSha256: digest(input),
       reportedInputSha256: digest(reportedInput),
-      contents: { speciesMol, elementsMol, waterKg: last.water_kg },
+      contents: { speciesMol, elementsMol, waterKg: last.water_kg, solidsMol: parseAmounts(last.solid_list || '') },
       readings,
     }
   } finally {

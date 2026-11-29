@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFile } from 'node:fs/promises'
+import PhreeqC from 'phreeqc_yldev'
 import { calculate, InvalidExperiment } from '../chemistry.js'
 import { stocks } from '../public/stock.js'
+
+async function batchReference(input) {
+  const database = (await readFile(new URL(import.meta.resolve('phreeqc_yldev/dist/database/phreeqc.dat')))).toString('utf8')
+  const solver = await PhreeqC.create(database)
+  try {
+    return solver.run(input).at(-1)
+  } finally {
+    solver.destroy()
+  }
+}
 
 test('a saved action sequence reproduces every live PHREEQC snapshot', async () => {
   const actions = [
@@ -16,15 +28,16 @@ test('a saved action sequence reproduces every live PHREEQC snapshot', async () 
   }
   const saved = JSON.parse(JSON.stringify(await calculate(actions)))
   const replay = await calculate(saved.actions)
-  assert.equal(replay.provenance.model, 'matter-lab-aqueous-1')
-  assert.equal(replay.inputSha256, '72763b99b04b1bac4128980b76e68db89f0f0d4441064ac1e3971c1e7fd5b385')
+  assert.equal(replay.provenance.model, 'matter-lab-aqueous-3')
+  assert.equal(replay.inputSha256, '8d59d4b229bef800b521c5fdcc404fa6be14f37aa6b79bed522298a0e0a0bcf4')
   assert.deepEqual(replay, saved)
   assert.deepEqual(replay.readings, live)
   assert.ok(live[0].pH > 6.99 && live[0].pH < 7.01)
   assert.ok(live[1].pH > 8 && live[1].pH < 8.5)
   assert.ok(live[2].pH < live[1].pH)
   assert.equal(live[3].temp, 40)
-  assert.ok(Math.abs(live[3].Cl - 2 * live[3].Ca) < 1e-10)
+  assert.ok(live[3].Ca < live[3].Cl / 2)
+  assert.ok(Math.abs(live[3].Cl * replay.contents.waterKg - 0.002) < 1e-10)
 })
 
 test('successive dilutions conserve dissolved salt and replay the live readings', async () => {
@@ -36,7 +49,7 @@ test('successive dilutions conserve dissolved salt and replay the live readings'
     { type: 'add', stock: 'kcl', mmol: 1 },
   ]
   const run = await calculate(actions)
-  assert.equal(run.provenance.model, 'matter-lab-aqueous-2')
+  assert.equal(run.provenance.model, 'matter-lab-aqueous-3')
   assert.equal(run.readings.length, actions.length + 1)
   for (let step = 0; step <= actions.length; step++) {
     const live = await calculate(actions.slice(0, step))
@@ -104,6 +117,92 @@ test('the final beaker inventory reports species, elements, and solvent mass', a
   const replay = await calculate(archived.actions)
   assert.deepEqual(replay.contents, archived.contents)
   assert.equal(replay.reportedInputSha256, archived.reportedInputSha256)
+})
+
+test('equilibrium solids precipitate, are inventoried, and redissolve', async () => {
+  const mixed = await calculate([
+    { type: 'add', stock: 'nahco3', mmol: 1 },
+    { type: 'add', stock: 'cacl2', mmol: 1 },
+  ])
+  const calcite = mixed.contents.solidsMol.Calcite
+  const calciteReference = await batchReference(`SELECTED_OUTPUT 1
+ -reset false
+ -high_precision true
+USER_PUNCH 1
+-headings calcite ph
+-start
+10 PUNCH EQUI("Calcite"), -LA("H+")
+-end
+SOLUTION 1
+ -water 1
+ temp 25
+ pH 7 charge
+END
+EQUILIBRIUM_PHASES 1
+ Calcite 0 0
+END
+USE solution 1
+USE equilibrium_phases 1
+REACTION 1
+ NaHCO3 1
+ 1 millimoles
+ CaCl2 1
+ 1 millimoles
+END
+`)
+  assert.ok(Math.abs(calcite - 6.90751743858e-6) < 1e-11)
+  assert.ok(Math.abs(calcite - calciteReference.calcite) < 1e-12)
+  assert.ok(Math.abs(mixed.readings.at(-1).pH - calciteReference.ph) < 1e-9)
+  assert.ok(Math.abs(mixed.contents.elementsMol.Ca + calcite - 0.001) < 1e-11)
+  assert.ok(Math.abs(mixed.contents.elementsMol.C + calcite - 0.001) < 1e-11)
+  assert.ok(mixed.contents.speciesMol['CaHCO3+'] > 0)
+  assert.ok(mixed.contents.speciesMol.CaCO3 > 0)
+
+  const diluted = await calculate([
+    { type: 'add', stock: 'nahco3', mmol: 1 },
+    { type: 'add', stock: 'cacl2', mmol: 1 },
+    { type: 'dilute', grams: 1000 },
+  ])
+  assert.deepEqual(diluted.contents.solidsMol, {})
+  assert.ok(Math.abs(diluted.contents.elementsMol.Ca - 0.001) < 1e-10)
+  assert.ok(Math.abs(diluted.readings.at(-1).Ca - 0.0005) < 1e-10)
+
+  const sulfate = await calculate(Array(3).fill().flatMap(() => [
+    { type: 'add', stock: 'cacl2', mmol: 10 },
+    { type: 'add', stock: 'mgso4', mmol: 10 },
+  ]))
+  const gypsum = sulfate.contents.solidsMol.Gypsum
+  const gypsumReference = await batchReference(`SELECTED_OUTPUT 1
+ -reset false
+ -high_precision true
+USER_PUNCH 1
+-headings gypsum ph
+-start
+10 PUNCH EQUI("Gypsum"), -LA("H+")
+-end
+SOLUTION 1
+ -water 1
+ temp 25
+ pH 7 charge
+END
+EQUILIBRIUM_PHASES 1
+ Calcite 0 0
+ Gypsum 0 0
+END
+USE solution 1
+USE equilibrium_phases 1
+REACTION 1
+ CaCl2 1
+ 30 millimoles
+ MgSO4 1
+ 30 millimoles
+END
+`)
+  assert.ok(gypsum > 0.005 && gypsum < 0.007)
+  assert.ok(Math.abs(gypsum - gypsumReference.gypsum) < 1e-12)
+  assert.ok(Math.abs(sulfate.readings.at(-1).pH - gypsumReference.ph) < 1e-9)
+  assert.ok(Math.abs(sulfate.contents.elementsMol.Ca + gypsum - 0.03) < 1e-10)
+  assert.ok(Math.abs(sulfate.contents.elementsMol.S + gypsum - 0.03) < 1e-10)
 })
 
 test('the fixed titration protocol rejects incompatible operations and invalid doses', async () => {

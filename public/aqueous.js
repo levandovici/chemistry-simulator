@@ -1,6 +1,6 @@
-import { describe, maxActions, stocks } from './stock.js?v=1.3.1'
-import { doseCurve, isTitration } from './titration.js?v=1.3.1'
-import { renderContents, solutionColor } from './contents.js?v=1.3.1'
+import { describe, maxActions, stocks } from './stock.js?v=1.4.0'
+import { doseCurve, isTitration } from './titration.js?v=1.4.0'
+import { renderContents, solutionColor } from './contents.js?v=1.4.0'
 
 const get = id => document.getElementById(id)
 const prefix = 'matter-lab.aqueous.v1.'
@@ -168,6 +168,7 @@ async function update(actions) {
     const color = solutionColor(next)
     get('solution-color').textContent = 'Solution · ' + color
     get('sample-glass').setAttribute('aria-label', color + ' aqueous solution in a glass beaker')
+    get('solid-precipitate').hidden = !Object.values(next.contents?.solidsMol || {}).some(amount => amount > 0)
     get('aq-mu').textContent = reading.mu.toPrecision(3)
     get('heat').value = Number(reading.temp.toFixed(2))
     current = next

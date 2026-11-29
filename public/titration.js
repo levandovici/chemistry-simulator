@@ -1,4 +1,4 @@
-import { titration } from './stock.js?v=1.3.1'
+import { titration } from './stock.js?v=1.4.0'
 
 export function isTitration(run) {
   return run?.actions[0]?.type === 'prepare-acid'

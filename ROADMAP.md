@@ -10,7 +10,7 @@ Build the periodic-table stockroom and runtime bench. Start with dilution, titra
 
 [USGS PHREEQC examples](https://water.usgs.gov/water-resources/software/PHREEQC/documentation/phreeqc3-html/phreeqc3-62.htm)
 
-**Implemented:** Stockroom dosing, dilution, and the fixed 25 °C HCl–NaOH titration support live measurement and browser archive replay. The titration has six standalone PHREEQC reference points, element and charge checks, and a saved dose curve. The next M1 experiment is equilibrium precipitation with a reference solid mass.
+**Implemented:** Stockroom dosing, dilution, equilibrium precipitation, and the fixed 25 °C HCl–NaOH titration support live measurement and browser archive replay. The titration has six standalone PHREEQC reference points, element and charge checks, and a saved dose curve. Calcite and gypsum precipitate or redissolve at thermodynamic equilibrium; calcite mass, element balance, and redissolution are checked against an independent batch reference. Nucleation, precipitation kinetics, and additional minerals remain open.
 
 ## M2. Achievements unlock validated combinations
 
@@ -36,7 +36,7 @@ Add a material to a running aqueous experiment, reproduce the result from the ac
 
 ## M1a. Scientific beaker optics and contact effects
 
-**Implemented initial inventory and inspection controls:** the complete periodic table is browsable with stocked elements highlighted, the stockroom exposes pure water and titration supplies, the bench records final element/species inventories, supported solutions carry a qualitative colorless label, and the beaker offers a white inspection backdrop. Spectral color, calibrated vessel geometry, turbidity, precipitation appearance, pour dynamics, and contact-time effects remain open below.
+**Implemented initial inventory and inspection controls:** the complete periodic table is browsable with stocked elements highlighted, the stockroom exposes pure water and titration supplies, the bench records final element/species inventories, supported solutions carry a qualitative colorless label, and the beaker offers a white inspection backdrop. Spectral color, calibrated vessel geometry, turbidity, quantitative precipitation appearance, pour dynamics, and contact-time effects remain open below.
 
 - Use a neutral viewing background and calibrated vessel geometry. Derive liquid height from volume and vessel cross-section. Show the meniscus, refraction, and graduations. Record vessel type and viewing conditions with reference samples.
 - Give each periodic-table entry an appearance reference for documented forms. Store phase, allotrope, surface condition, and temperature with each reference. Elements with limited appearance data explicitly show that gap.

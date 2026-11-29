@@ -1,0 +1,72 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import PhreeqC from 'phreeqc_yldev'
+import { maxActions, stocks } from './public/stock.js'
+
+const asset = path => readFile(new URL(import.meta.resolve('phreeqc_yldev/dist/' + path)))
+const digest = data => createHash('sha256').update(data).digest('hex')
+const [database, binary] = await Promise.all([asset('database/phreeqc.dat'), asset('phreeqc.wasm')])
+const provenance = {
+  model: 'matter-lab-aqueous-1',
+  engine: 'IPhreeqc / phreeqc_yldev 0.1.0',
+  engineSha256: digest(binary),
+  database: 'phreeqc.dat',
+  databaseSha256: digest(database),
+}
+
+export class InvalidExperiment extends Error {}
+
+function inRange(value, min, max) {
+  return Number.isFinite(value) && value >= min && value <= max
+}
+
+function validate(actions) {
+  if (!Array.isArray(actions) || actions.length > maxActions) {
+    throw new InvalidExperiment('Use an action list with at most ' + maxActions + ' steps.')
+  }
+  return actions.map(action => {
+    if (action?.type === 'add' && typeof action.stock === 'string' && Object.hasOwn(stocks, action.stock)
+        && inRange(action.mmol, 0.01, 10)) {
+      return { type: 'add', stock: action.stock, mmol: action.mmol }
+    }
+    if (action?.type === 'temperature' && inRange(action.celsius, 5, 60)) {
+      return { type: 'temperature', celsius: action.celsius }
+    }
+    throw new InvalidExperiment('Choose a stocked reagent (0.01–10 mmol) or a temperature from 5–60 °C.')
+  })
+}
+
+export async function calculate(requestedActions) {
+  const actions = validate(requestedActions)
+  const blocks = [`SELECTED_OUTPUT
+  -reset false
+  -high_precision true
+  -pH true
+  -temperature true
+  -ionic_strength true
+  -totals Na Cl Ca K Mg C(4) S(6)
+SOLUTION 1
+  -water 1
+  temp 25
+  pH 7 charge
+END`]
+  for (const [i, action] of actions.entries()) {
+    const change = action.type === 'add'
+      ? `REACTION ${i + 1}\n  ${stocks[action.stock].formula} 1\n  ${action.mmol} millimoles`
+      : `REACTION_TEMPERATURE ${i + 1}\n  ${action.celsius}`
+    blocks.push(`USE solution 1\n${change}\nSAVE solution 1\nEND`)
+  }
+  const input = blocks.join('\n') + '\n'
+  const solver = await PhreeqC.create(database.toString('utf8'))
+  try {
+    const readings = solver.run(input)
+    const columns = ['pH', 'temp', 'mu', 'Na', 'Cl', 'Ca', 'K', 'Mg', 'C(4)', 'S(6)']
+    if (readings.length !== actions.length + 1 ||
+        readings.some(row => columns.some(key => !Number.isFinite(row[key])))) {
+      throw new Error('Incomplete PHREEQC selected output')
+    }
+    return { actions, provenance, inputSha256: digest(input), readings }
+  } finally {
+    solver.destroy()
+  }
+}

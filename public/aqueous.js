@@ -1,0 +1,220 @@
+import { describe, maxActions, stocks } from './stock.js'
+
+const get = id => document.getElementById(id)
+const prefix = 'matter-lab.aqueous.v1.'
+const periods = [
+  'H . . . . . . . . . . . . . . . . He',
+  'Li Be . . . . . . . . . . B C N O F Ne',
+  'Na Mg . . . . . . . . . . Al Si P S Cl Ar',
+  'K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr',
+  'Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe',
+  'Cs Ba * Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn',
+  'Fr Ra ** Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og',
+  '. . La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu',
+  '. . Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr',
+]
+const names = { H: 'Hydrogen', C: 'Carbon', O: 'Oxygen', Na: 'Sodium', Mg: 'Magnesium',
+  S: 'Sulfur', Cl: 'Chlorine', K: 'Potassium', Ca: 'Calcium' }
+let current = null
+let busy = false
+let saved = false
+
+function node(tag, text, className) {
+  const element = document.createElement(tag)
+  if (text !== undefined) element.textContent = text
+  if (className) element.className = className
+  return element
+}
+
+function selectElement(symbol) {
+  for (const button of get('elements').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.symbol === symbol))
+  }
+  get('element-tile').textContent = symbol
+  get('element-name').textContent = names[symbol]
+  const options = Object.entries(stocks).filter(([, stock]) => stock.elements.includes(symbol))
+  get('stock-count').textContent = options.length + (options.length === 1 ? ' stocked reagent' : ' stocked reagents')
+  get('reagent').replaceChildren(...options.map(([id, stock]) => new Option(stock.name + ' · ' + stock.formula, id)))
+}
+
+function renderTable() {
+  // Detached f-block rows keep the standard 18-column table compact.
+  const firstNumbers = [1, 3, 11, 19, 37, 55, 87, 57, 89]
+  periods.forEach((period, row) => {
+    let number = firstNumbers[row]
+    period.split(' ').forEach((symbol, column) => {
+      if (symbol === '.') return
+      const range = symbol.startsWith('*')
+      const available = Object.hasOwn(names, symbol)
+      const cell = node(available ? 'button' : 'span', undefined, 'element')
+      cell.style.gridArea = (row + 1) + ' / ' + (column + 1)
+      if (range) {
+        cell.textContent = row === 5 ? '57–71' : '89–103'
+        cell.classList.add('range')
+        number += 15
+      } else {
+        cell.append(node('small', number++), node('b', symbol))
+        if (available) {
+          cell.dataset.symbol = symbol
+          cell.setAttribute('aria-label', names[symbol] + ' reagents')
+          cell.addEventListener('click', () => selectElement(symbol))
+        } else {
+          cell.title = symbol + ' · no stocked reagent'
+        }
+      }
+      get('elements').append(cell)
+    })
+  })
+  selectElement('Na')
+}
+
+async function solve(actions) {
+  const response = await fetch('/api/aqueous', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actions }),
+  })
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || 'Calculation failed.')
+  return result
+}
+
+function setControls() {
+  const full = current?.actions.length >= maxActions
+  get('dose-controls').disabled = get('heat-controls').disabled = busy || !current || full
+  get('aq-reset').disabled = busy
+  get('aq-save').disabled = busy || !current?.actions.length || saved
+}
+
+function journalRows(run) {
+  return run.readings.map((reading, step) => {
+    const row = node('tr')
+    const action = step ? describe(run.actions[step - 1]) : 'Start with 1 kg pure water'
+    for (const value of [step, action, reading.pH.toFixed(4), reading.temp, reading.mu.toPrecision(5)]) {
+      row.append(node('td', value))
+    }
+    return row
+  })
+}
+
+async function update(actions) {
+  if (busy) return
+  busy = true
+  setControls()
+  get('aq-status').textContent = 'Calculating equilibrium…'
+  try {
+    const next = await solve(actions)
+    const reading = next.readings.at(-1)
+    get('aq-log').replaceChildren(...journalRows(next))
+    get('aq-ph').textContent = reading.pH.toFixed(3)
+    get('aq-temp').textContent = reading.temp
+    get('aq-mu').textContent = reading.mu.toPrecision(3)
+    get('heat').value = reading.temp
+    current = next
+    saved = false
+    get('aq-status').textContent = actions.length === maxActions ? 'Step limit reached. Save this run.' :
+      actions.length ? 'Equilibrium calculated for step ' + actions.length + '.' : 'Ready · 1 kg of pure water'
+  } catch (error) {
+    get('aq-status').textContent = error.message + (current ? ' Previous readings retained.' : ' Choose New run to retry.')
+  } finally {
+    busy = false
+    setControls()
+  }
+}
+
+function sameValues(a, b) {
+  if (a === b) return true
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false
+  return Array.isArray(a) === Array.isArray(b) && Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(a).every(key => Object.hasOwn(b, key) && sameValues(a[key], b[key]))
+}
+
+function archiveCard(run) {
+  const rows = journalRows(run)
+  const box = node('section', undefined, 'panel archive-run')
+  const header = node('div', undefined, 'record')
+  const info = node('div')
+  info.append(node('strong', 'Aqueous bench · ' + run.actions.length + ' steps'),
+    node('p', new Date(run.date).toLocaleString() + ' · Final pH ' + run.readings.at(-1).pH.toFixed(3)))
+  const verify = node('button', 'Replay and verify', 'secondary')
+  const message = node('p', undefined, 'verify-result')
+  message.setAttribute('role', 'status')
+  verify.onclick = async () => {
+    verify.disabled = true
+    message.textContent = 'Recalculating the saved actions…'
+    try {
+      const fresh = await solve(run.actions)
+      if (!sameValues(run.provenance, fresh.provenance) || run.inputSha256 !== fresh.inputSha256) {
+        message.textContent = 'Verification failed. The model, database, engine, or generated input has changed.'
+      } else if (!sameValues(run.readings, fresh.readings)) {
+        message.textContent = 'Verification failed. The recalculated readings differ from the saved run.'
+      } else {
+        message.textContent = 'Verified · All ' + fresh.readings.length + ' snapshots match exactly, including the starting water.'
+      }
+    } catch (error) {
+      message.textContent = 'Replay failed. ' + error.message
+    } finally {
+      verify.disabled = false
+    }
+  }
+  header.append(info, verify)
+  const details = node('details', undefined, 'archive-details')
+  const table = node('table')
+  table.append(get('aq-log').parentElement.tHead.cloneNode(true))
+  table.createTBody().append(...rows)
+  details.append(node('summary', 'Saved readings'), table,
+    node('p', run.provenance.engine + ' · ' + run.provenance.database))
+  box.append(header, message, details)
+  return box
+}
+
+export function renderAqueousArchive() {
+  const list = get('aq-records')
+  list.replaceChildren()
+  let count = 0
+  try {
+    const entries = []
+    let damaged = false
+    for (const key of Object.keys(localStorage).filter(key => key.startsWith(prefix))) {
+      try {
+        const run = JSON.parse(localStorage.getItem(key))
+        entries.push({ date: run.date, card: archiveCard(run) })
+      } catch {
+        damaged = true
+      }
+    }
+    entries.sort((a, b) => b.date.localeCompare(a.date))
+    list.append(...entries.map(item => item.card))
+    count = entries.length
+    if (damaged) list.append(node('p', 'Some stored aqueous runs could not be read.'))
+  } catch {
+    list.append(node('p', 'Browser storage is unavailable.'))
+  }
+  return count
+}
+
+export function initAqueous(refreshArchive) {
+  renderTable()
+  get('dose-form').onsubmit = event => {
+    event.preventDefault()
+    update([...current.actions, { type: 'add', stock: get('reagent').value, mmol: get('dose').valueAsNumber }])
+  }
+  get('heat-form').onsubmit = event => {
+    event.preventDefault()
+    update([...current.actions, { type: 'temperature', celsius: get('heat').valueAsNumber }])
+  }
+  get('aq-reset').onclick = () => update([])
+  get('aq-save').onclick = () => {
+    if (!current?.actions.length || saved || busy) return
+    const run = { ...current, date: new Date().toISOString() }
+    try {
+      const id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+      localStorage.setItem(prefix + id, JSON.stringify(run))
+      saved = true
+      get('aq-status').textContent = 'Run saved. Open the archive to replay it.'
+      setControls()
+      refreshArchive()
+    } catch {
+      get('aq-status').textContent = 'Browser storage failed. This run is still on the bench.'
+    }
+  }
+  update([])
+}

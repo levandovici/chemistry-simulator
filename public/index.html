@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12302d">
+  <title>Matter Lab | Aqueous bench</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/aqueous.css">
+  <script type="module" src="/lab.js"></script>
+</head>
+<body>
+  <header class="top"><div class="top-inner">
+    <a class="brand" href="/" aria-label="Matter Lab home"><span class="mark">M</span> MATTER<span class="brand-light">LAB</span></a>
+    <nav aria-label="Lab navigation"><button id="aqueous-tab" aria-current="page">Aqueous bench</button><button id="bench-tab">Gas chamber</button><button id="history-tab">Archive <span id="count">0</span></button></nav>
+  </div></header>
+  <main>
+    <section id="aqueous">
+      <div class="intro"><div><h1>Aqueous bench</h1><p class="subtitle">Select an element, dispense a reagent, and measure the solution at equilibrium.</p></div></div>
+      <div class="aqueous-layout">
+        <section class="panel stockroom">
+          <div class="stock-heading"><h2>Periodic-table stockroom</h2><span class="stock-key">In stock</span></div>
+          <div class="table-scroll" role="region" aria-label="Periodic table" tabindex="0"><div id="elements"></div></div>
+          <form id="dose-form">
+            <div class="reagent-heading"><b id="element-tile"></b><div><h3 id="element-name"></h3><small id="stock-count"></small></div></div>
+            <fieldset id="dose-controls"><legend class="sr-only">Dispense a reagent</legend>
+              <label>Reagent<select id="reagent"></select></label>
+              <label>Amount (mmol)<input id="dose" type="number" value="1" min="0.01" max="10" step="any" required></label>
+              <button class="primary" type="submit">Add to beaker</button>
+            </fieldset>
+          </form>
+        </section>
+        <section class="panel beaker-card">
+          <div class="viewport-top"><h2>Bench beaker</h2><span>PHREEQC</span></div>
+          <div class="beaker-stage"><div class="glass" role="img" aria-label="Illustration of a clear aqueous sample"><div class="liquid"></div><div class="graduations"></div></div></div>
+          <div class="solution-metrics"><div><small>pH</small><strong id="aq-ph">—</strong></div><div><small>Temp. (°C)</small><strong id="aq-temp">—</strong></div><div><small>Ionic str. (mol/kgw)</small><strong id="aq-mu">—</strong></div></div>
+          <div class="bench-controls"><form id="heat-form"><fieldset id="heat-controls"><legend class="sr-only">Adjust temperature</legend><label>Temperature (°C)<input id="heat" type="number" value="25" min="5" max="60" step="any" required></label><button type="submit" class="secondary">Set temperature</button></fieldset></form>
+            <div class="actions"><button type="button" class="primary" id="aq-save" disabled>Save run</button><button type="button" class="secondary" id="aq-reset">New run</button></div>
+            <p id="aq-status" class="note" role="status">Preparing the water sample…</p>
+          </div>
+        </section>
+      </div>
+      <section class="panel notebook"><h2>Bench notebook</h2><div class="notebook-scroll"><table><thead><tr><th>Step</th><th>Bench action</th><th>pH</th><th>Temp. (°C)</th><th>Ionic strength (mol/kgw)</th></tr></thead><tbody id="aq-log"></tbody></table></div></section>
+      <details class="panel model-notes"><summary>Solution model and units</summary><p>The beaker starts with 1 kg of pure water at 25 °C. PHREEQC dissolves each formula amount completely and equilibrates aqueous species after every step using phreeqc.dat. The vessel is closed to gas exchange and mineral precipitation is excluded. Ionic strength is reported per kilogram of water (mol/kgw). Replay checks all saved readings, including dissolved element totals, at the solver’s selected-output precision.</p></details>
+    </section>
+    <section id="bench" hidden>
+      <div class="intro"><div><p class="eyebrow">THERMODYNAMICS / GAS CHAMBER</p><h1>Gas chamber</h1><p class="subtitle">Explore how a gas responds to heating or cooling in a sealed vessel.</p></div><span class="model">Ideal gas model</span></div>
+      <div class="workbench">
+        <section class="simulation" aria-labelledby="viewport-title">
+          <div class="viewport-top"><h2 id="viewport-title">Chamber view</h2><span id="status">Ready</span></div>
+          <div class="stage"><span class="stage-label">SEALED VESSEL</span><div class="vessel"><canvas id="particles" aria-label="Illustrative gas particles moving within a sealed chamber"></canvas></div><span class="stage-time" id="elapsed">00.0 / 20 s</span></div>
+          <div class="metrics" aria-label="Current readings">
+            <div><span>Pressure</span><strong id="pressure"></strong> <small>kPa</small></div>
+            <div><span>Temperature</span><strong id="temperature"></strong> <small>&deg;C</small></div>
+            <div><span>Density</span><strong id="density"></strong> <small>kg/m&sup3;</small></div>
+            <div><span>RMS speed</span><strong id="speed"></strong> <small>m/s</small></div>
+          </div>
+        </section>
+        <form id="settings" class="panel controls">
+          <h2>Experiment setup</h2>
+          <fieldset id="parameters"><legend class="sr-only">Chamber parameters</legend>
+            <label>Atmosphere<select name="gas"><option value="air">Dry air</option><option value="nitrogen">Nitrogen (N₂)</option><option value="helium">Helium (He)</option></select></label>
+            <div class="fields">
+              <label>Initial temp. <span>&deg;C</span><input name="initial" type="number" min="-50" max="200" step="any" value="20" required></label>
+              <label>Target temp. <span>&deg;C</span><input name="target" type="number" min="-50" max="200" step="any" value="100" required></label>
+              <label>Volume <span>L</span><input name="volume" type="number" min="0.5" max="20" step="any" value="2" required></label>
+              <label>Gas amount <span>mol</span><input name="amount" type="number" min="0.005" max="0.1" step="any" value="0.08" required></label>
+            </div>
+          </fieldset>
+          <div class="actions"><button id="run" class="primary" type="submit">Run experiment</button><button id="reset" class="secondary" type="button">Reset</button></div>
+          <p id="save-status" class="note" role="status">Completed runs are saved in this browser.</p>
+        </form>
+      </div>
+      <section class="panel chart-panel" aria-labelledby="chart-title">
+        <div class="chart-head"><div><h2 id="chart-title">Pressure over time</h2><p class="note">Measured in kPa during the 20-second temperature ramp.</p></div><button id="export" class="secondary" type="button" disabled>Download CSV</button></div>
+        <canvas id="chart" role="img" aria-label="Pressure over time"></canvas>
+      </section>
+      <details class="panel model-notes"><summary>Model and assumptions</summary><p>Pressure follows PV = nRT at fixed gas amount and volume. The imposed temperature ramp assumes a uniform gas temperature and neglects heat transfer lag. Dry air uses a representative average molar mass. The particle animation illustrates motion, and the numerical readings come from the thermodynamic equations. This chamber does not simulate chemical reactions or real-gas effects.</p></details>
+    </section>
+    <section id="archive" hidden>
+      <div class="intro"><div><p class="eyebrow">LAB RECORDS</p><h1>Experiment archive</h1><p class="subtitle">Review completed runs and reopen their measurements.</p></div></div>
+      <div id="aq-records"></div><div id="records" class="panel"></div>
+    </section>
+  </main>
+</body>
+</html>

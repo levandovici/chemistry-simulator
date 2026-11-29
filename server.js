@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { calculate, InvalidExperiment } from './chemistry.js'
@@ -64,11 +65,19 @@ createServer(async (request, response) => {
   }
   try {
     const body = await readFile(new URL('./public/' + asset[0], import.meta.url))
-    response.writeHead(200, {
+    const etag = '"' + createHash('sha256').update(body).digest('hex') + '"'
+    const headers = {
       'Content-Type': asset[1] + '; charset=utf-8',
-      'Content-Length': body.length,
       'X-Content-Type-Options': 'nosniff',
-    }).end(request.method === 'GET' ? body : undefined)
+      'Cache-Control': 'no-cache, must-revalidate',
+      ETag: etag,
+    }
+    if (request.headers['if-none-match'] === etag) {
+      response.writeHead(304, headers).end()
+      return
+    }
+    response.writeHead(200, { ...headers, 'Content-Length': body.length })
+      .end(request.method === 'GET' ? body : undefined)
   } catch {
     response.writeHead(500).end('Could not load lab asset')
   }

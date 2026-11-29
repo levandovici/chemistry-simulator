@@ -50,7 +50,7 @@ In hPanel, create a **Web App**, choose **Upload your files**, and select the re
 | Output directory | Leave empty |
 | Entry file | `server.js` |
 
-Hostinger installs the locked dependency during deployment. Node serves the frontend and `/api/aqueous` from the same origin on its assigned port. The application requires no custom environment variables. PHREEQC reads its bundled thermodynamic reference file. Experiment records use browser local storage, so a local preview and a deployed domain have separate archives.
+Hostinger installs the locked dependency during deployment. Node serves the frontend and `/api/aqueous` from the same origin on its assigned port. The application requires no custom environment variables. PHREEQC reads its bundled thermodynamic reference file. Experiment records use browser local storage, so a local preview and a deployed domain have separate archives. Static assets use release-versioned URLs and ETag revalidation so browsers and the Hostinger CDN do not retain stale module combinations after a deployment.
 
 To recreate an upload from a release commit, run `git archive --format=zip --output=matter-lab-hostinger.zip HEAD` at that commit. To check the deployment in a browser, run the dilution example, save it, reload, and choose **Archive → Replay and verify**. The two-action example should verify three snapshots.
 

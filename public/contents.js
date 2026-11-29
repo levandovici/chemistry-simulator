@@ -1,4 +1,4 @@
-import { stocks, titration } from './stock.js'
+import { stocks, titration } from './stock.js?v=1.3.1'
 
 const colorlessStocks = new Set(['nacl', 'nahco3', 'cacl2', 'kcl', 'mgso4'])
 export function solutionColor(run) {

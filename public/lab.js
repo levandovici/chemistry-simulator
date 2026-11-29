@@ -1,5 +1,5 @@
-import { duration, gases, measure, version } from './physics.js'
-import { initAqueous, renderAqueousArchive } from './aqueous.js'
+import { duration, gases, measure, version } from './physics.js?v=1.3.1'
+import { initAqueous, renderAqueousArchive } from './aqueous.js?v=1.3.1'
 
 const get = id => document.getElementById(id)
 const form = get('settings')
@@ -260,3 +260,4 @@ initAqueous(showRecords)
 showRecords()
 render()
 requestAnimationFrame(frame)
+clearTimeout(window.matterLabBoot)

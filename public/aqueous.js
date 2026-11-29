@@ -1,6 +1,6 @@
-import { describe, maxActions, stocks } from './stock.js'
-import { doseCurve, isTitration } from './titration.js'
-import { renderContents, solutionColor } from './contents.js'
+import { describe, maxActions, stocks } from './stock.js?v=1.3.1'
+import { doseCurve, isTitration } from './titration.js?v=1.3.1'
+import { renderContents, solutionColor } from './contents.js?v=1.3.1'
 
 const get = id => document.getElementById(id)
 const prefix = 'matter-lab.aqueous.v1.'
@@ -176,6 +176,12 @@ async function update(actions) {
       actions.length ? 'Equilibrium calculated for step ' + actions.length + '.' : 'Ready · 1 kg of pure water'
   } catch (error) {
     get('aq-status').textContent = error.message + (current ? ' Previous readings retained.' : ' Choose New run to retry.')
+    if (!current) {
+      get('beaker-contents').replaceChildren(node('h4', 'Contents unavailable'),
+        node('p', 'The initial equilibrium calculation did not complete. Choose New run to retry when the server is available.', 'note'))
+      get('solution-color').textContent = 'Solution · unavailable'
+      get('sample-glass').setAttribute('aria-label', 'Bench beaker with unavailable solution state')
+    }
   } finally {
     busy = false
     setControls()

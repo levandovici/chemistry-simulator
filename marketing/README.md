@@ -88,3 +88,22 @@ Secondary CTAs:
 - `verticals/secondary-education.md` — secondary schools, STEM programs, and outreach.
 - `verticals/water-environmental-training.md` — water, environmental, and geochemistry training.
 - `verticals/lab-workforce-training.md` — laboratory onboarding, EHS, and workforce training.
+- `assets/9x16/` — rendered 1080×1920 PNGs for stories, vertical ads, and portrait one-pagers.
+- `scripts/render_vertical_assets.py` — regenerates the PNG assets with Pillow.
+
+## Rendered 9:16 assets
+
+The rendered master and vertical-specific images are 1080×1920 PNG files:
+
+- `assets/9x16/matterlab-master-9x16.png`
+- `assets/9x16/matterlab-higher-education-9x16.png`
+- `assets/9x16/matterlab-secondary-education-9x16.png`
+- `assets/9x16/matterlab-water-training-9x16.png`
+- `assets/9x16/matterlab-workforce-training-9x16.png`
+
+Regenerate them after copy or brand changes with:
+
+```sh
+python -m pip install -r marketing/scripts/requirements.txt
+python marketing/scripts/render_vertical_assets.py
+```

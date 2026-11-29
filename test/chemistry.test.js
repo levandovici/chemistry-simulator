@@ -61,6 +61,36 @@ test('every stocked formula dissolves and separate beakers start clean', async (
   assert.equal(results.at(-1).readings[1].Na, 0)
 })
 
+test('titration agrees with the standalone USGS reference and conserves charge and solute', async () => {
+  const actions = [{ type: 'prepare-acid' },
+    ...[12.5, 12.4, 0.1, 0.1, 4.9].map(ml => ({ type: 'titrate', ml }))]
+  const run = await calculate(actions)
+  assert.equal(run.provenance.model, 'matter-lab-titration-1')
+  assert.equal(run.readings.length, actions.length + 1)
+  // PHREEQC 3.8.6-17100, independent batch inputs in titration-reference.pqi.
+  const nativePH = [1.091316272640, 1.558073096834, 3.772098331605, 6.989179870600, 10.20450209934, 11.85993720968]
+  const cumulativeMl = [0, 12.5, 24.9, 25, 25.1, 30]
+  for (const [i, reading] of run.readings.slice(1).entries()) {
+    assert.ok(Math.abs(reading.pH - nativePH[i]) < 1e-8)
+    assert.ok(Math.abs(reading.charge) < 1e-11)
+    assert.ok(Math.abs(reading.Na * reading.mass_H2O - cumulativeMl[i] * 0.0001) < 1e-11)
+    assert.ok(Math.abs(reading.Cl * reading.mass_H2O - 0.0025) < 1e-11)
+    const live = await calculate(actions.slice(0, i + 1))
+    assert.deepEqual(live.readings.at(-1), reading)
+  }
+  assert.ok(Math.abs(run.readings[4].pH - 7) < 0.05)
+  assert.deepEqual(await calculate(JSON.parse(JSON.stringify(actions))), run)
+})
+
+test('the fixed titration protocol rejects incompatible operations and invalid doses', async () => {
+  const acid = { type: 'prepare-acid' }
+  for (const actions of [[{ type: 'titrate', ml: 1 }], [acid, acid], [{ type: 'dilute', grams: 5 }, acid],
+    [acid, { type: 'temperature', celsius: 30 }], [acid, { type: 'add', stock: 'kcl', mmol: 1 }],
+    ...[0, -1, 25.01, 0.015, '1'].map(ml => [acid, { type: 'titrate', ml }])]) {
+    await assert.rejects(calculate(actions), InvalidExperiment)
+  }
+})
+
 test('unsupported actions and values are rejected before solving', async () => {
   for (const actions of [null, Array(33).fill(null), [{ type: 'add', stock: '__proto__', mmol: 1 }],
     [{ type: 'add', stock: 'nacl', mmol: -1 }], [{ type: 'temperature', celsius: 61 }],

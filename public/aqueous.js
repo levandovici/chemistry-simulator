@@ -1,4 +1,5 @@
 import { describe, maxActions, stocks } from './stock.js'
+import { doseCurve, isTitration } from './titration.js'
 
 const get = id => document.getElementById(id)
 const prefix = 'matter-lab.aqueous.v1.'
@@ -79,18 +80,29 @@ async function solve(actions) {
 
 function setControls() {
   const full = current?.actions.length >= maxActions
+  const titrating = isTitration(current)
   for (const id of ['dose-controls', 'heat-controls', 'water-controls']) {
-    get(id).disabled = busy || !current || full
+    get(id).disabled = busy || !current || full || titrating
   }
+  get('start-titration').disabled = busy || !current || (current.actions.length > 0 && !saved)
+  get('start-titration').title = current?.actions.length && !saved ? 'Save this run or choose New run to start a titration.' : ''
+  get('titration-controls').disabled = busy || !titrating || full
   get('aq-reset').disabled = busy
   get('aq-save').disabled = busy || !current?.actions.length || saved
 }
 
 function journalRows(run) {
+  let dispensed = 0
   return run.readings.map((reading, step) => {
     const row = node('tr')
-    const action = step ? describe(run.actions[step - 1]) : 'Start with 1 kg pure water'
-    for (const value of [step, action, reading.pH.toFixed(4), Number(reading.temp.toFixed(2)), reading.mu.toPrecision(5)]) {
+    const action = run.actions[step - 1]
+    let label = isTitration(run) ? 'Start with 25 g pure water' : 'Start with 1 kg pure water'
+    if (action) label = describe(action)
+    if (action?.type === 'titrate') {
+      dispensed += Math.round(action.ml * 100)
+      label += ' · ' + (dispensed / 100).toFixed(2) + ' mL total'
+    }
+    for (const value of [step, label, reading.pH.toFixed(4), Number(reading.temp.toFixed(2)), reading.mu.toPrecision(5)]) {
       row.append(node('td', value))
     }
     return row
@@ -112,6 +124,12 @@ async function update(actions) {
   try {
     const next = await solve(actions)
     const reading = next.readings.at(-1)
+    const titrating = isTitration(next)
+    for (const id of ['stockroom', 'heat-form', 'water-form', 'start-titration']) get(id).hidden = titrating
+    get('titration-panel').hidden = !titrating
+    get('aq-intro').textContent = titrating ? 'Measure how pH changes with each burette addition.' :
+      'Select an element, dispense a reagent, and measure the solution at equilibrium.'
+    get('live-curve').replaceChildren(...(titrating ? [doseCurve(next)] : []))
     get('aq-log').replaceChildren(...journalRows(next))
     get('aq-ph').textContent = reading.pH.toFixed(3)
     get('aq-temp').textContent = Number(reading.temp.toFixed(2))
@@ -142,7 +160,7 @@ function archiveCard(run) {
   const box = node('section', undefined, 'panel archive-run')
   const header = node('div', undefined, 'record')
   const info = node('div')
-  info.append(node('strong', 'Aqueous bench · ' + run.actions.length + ' steps'),
+  info.append(node('strong', (isTitration(run) ? 'HCl–NaOH titration' : 'Aqueous bench') + ' · ' + run.actions.length + ' steps'),
     node('p', new Date(run.date).toLocaleString() + ' · Final pH ' + run.readings.at(-1).pH.toFixed(3)))
   const verify = node('button', 'Replay and verify', 'secondary')
   const message = node('p', undefined, 'verify-result')
@@ -173,6 +191,7 @@ function archiveCard(run) {
   details.append(node('summary', 'Saved readings'), table,
     node('p', dissolvedTotals(run.readings.at(-1))),
     node('p', run.provenance.engine + ' · ' + run.provenance.database))
+  if (isTitration(run)) details.append(doseCurve(run))
   box.append(header, message, details)
   return box
 }
@@ -204,6 +223,11 @@ export function renderAqueousArchive() {
 
 export function initAqueous(refreshArchive) {
   renderTable()
+  get('start-titration').onclick = () => update([{ type: 'prepare-acid' }])
+  get('titration-form').onsubmit = event => {
+    event.preventDefault()
+    update([...current.actions, { type: 'titrate', ml: get('titrant-ml').valueAsNumber }])
+  }
   get('dose-form').onsubmit = event => {
     event.preventDefault()
     update([...current.actions, { type: 'add', stock: get('reagent').value, mmol: get('dose').valueAsNumber }])

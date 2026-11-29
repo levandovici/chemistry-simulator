@@ -10,6 +10,8 @@ Build the periodic-table stockroom and runtime bench. Start with dilution, titra
 
 [USGS PHREEQC examples](https://water.usgs.gov/water-resources/software/PHREEQC/documentation/phreeqc3-html/phreeqc3-62.htm)
 
+**Implemented:** Stockroom dosing, dilution, and the fixed 25 °C HCl–NaOH titration support live measurement and browser archive replay. The titration has six standalone PHREEQC reference points, element and charge checks, and a saved dose curve. The next M1 experiment is equilibrium precipitation with a reference solid mass.
+
 ## M2. Achievements unlock validated combinations
 
 - First Mix. Complete a supported dilution within its concentration tolerance. Unlock the titration challenge.

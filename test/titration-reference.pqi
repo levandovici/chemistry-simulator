@@ -1,0 +1,75 @@
+SELECTED_OUTPUT
+-file native.tsv
+-reset false
+-high_precision true
+-pH true
+-water true
+-totals Na Cl
+-charge_balance true
+END
+SOLUTION 1
+-water 0.025
+temp 25
+pH 7 charge
+END
+USE solution 1
+REACTION 1
+HCl 2.5
+NaOH 0
+1 millimoles
+END
+SOLUTION 1
+-water 0.0375
+temp 25
+pH 7 charge
+END
+USE solution 1
+REACTION 1
+HCl 2.5
+NaOH 1.25
+1 millimoles
+END
+SOLUTION 1
+-water 0.0499
+temp 25
+pH 7 charge
+END
+USE solution 1
+REACTION 1
+HCl 2.5
+NaOH 2.49
+1 millimoles
+END
+SOLUTION 1
+-water 0.05
+temp 25
+pH 7 charge
+END
+USE solution 1
+REACTION 1
+HCl 2.5
+NaOH 2.5
+1 millimoles
+END
+SOLUTION 1
+-water 0.0501
+temp 25
+pH 7 charge
+END
+USE solution 1
+REACTION 1
+HCl 2.5
+NaOH 2.51
+1 millimoles
+END
+SOLUTION 1
+-water 0.055
+temp 25
+pH 7 charge
+END
+USE solution 1
+REACTION 1
+HCl 2.5
+NaOH 3
+1 millimoles
+END

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import PhreeqC from 'phreeqc_yldev'
-import { maxActions, stocks } from './public/stock.js'
+import { maxActions, stocks, titration } from './public/stock.js'
 
 const asset = path => readFile(new URL(import.meta.resolve('phreeqc_yldev/dist/' + path)))
 const digest = data => createHash('sha256').update(data).digest('hex')
@@ -30,7 +30,18 @@ function validate(actions) {
   if (!Array.isArray(actions) || actions.length > maxActions) {
     throw new InvalidExperiment('Use an action list with at most ' + maxActions + ' steps.')
   }
-  return actions.map(action => {
+  const titrating = actions[0]?.type === 'prepare-acid'
+  return actions.map((action, index) => {
+    if (titrating) {
+      if (index === 0) return { type: 'prepare-acid' }
+      if (action?.type === 'titrate' && inRange(action.ml, 0.01, 25) && Number(action.ml.toFixed(2)) === action.ml) {
+        return { type: 'titrate', ml: action.ml }
+      }
+      throw new InvalidExperiment('Choose a NaOH dose from 0.01 to 25 mL in 0.01 mL increments.')
+    }
+    if (action?.type === 'titrate' || action?.type === 'prepare-acid') {
+      throw new InvalidExperiment('Start the titration with a fresh acid sample.')
+    }
     if (action?.type === 'add' && typeof action.stock === 'string' && Object.hasOwn(stocks, action.stock)
         && inRange(action.mmol, 0.01, 10)) {
       return { type: 'add', stock: action.stock, mmol: action.mmol }
@@ -47,21 +58,32 @@ function validate(actions) {
 
 export async function calculate(requestedActions) {
   const actions = validate(requestedActions)
+  const titrating = actions[0]?.type === 'prepare-acid'
+  const balanceOutput = titrating ? '\n  -water true\n  -charge_balance true' : ''
   const blocks = [`SELECTED_OUTPUT
   -reset false
   -high_precision true
   -pH true
   -temperature true
   -ionic_strength true
-  -totals Na Cl Ca K Mg C(4) S(6)
+  -totals Na Cl Ca K Mg C(4) S(6)${balanceOutput}
 SOLUTION 1
-  -water 1
+  -water ${titrating ? titration.sampleMl / 1000 : 1}
   temp 25
   pH 7 charge
 END`]
   const usesDilution = actions.some(action => action.type === 'dilute')
-  if (usesDilution) blocks.push('COPY solution 1 2\nEND')
+  if (usesDilution || titrating) blocks.push('COPY solution 1 2\nEND')
   for (const [i, action] of actions.entries()) {
+    if (action.type === 'prepare-acid') {
+      blocks.push(`USE solution 1\nREACTION 1\n  HCl 1\n  ${titration.sampleMl * titration.mmolPerMl} millimoles\nSAVE solution 1\nEND`)
+      continue
+    }
+    if (action.type === 'titrate') {
+      // Mix in the carrier water and add its NaOH in one equilibrium calculation.
+      blocks.push(`MIX ${i + 1}\n  1 1\n  2 ${action.ml / titration.sampleMl}\nREACTION ${i + 1}\n  NaOH 1\n  ${action.ml * titration.mmolPerMl} millimoles\nSAVE solution 1\nEND`)
+      continue
+    }
     if (action.type === 'dilute') {
       // Solution 2 is the original 1 kg water sample at 25 °C.
       blocks.push(`MIX ${i + 1}\n  1 1\n  2 ${action.grams / 1000}\nSAVE solution 1\nEND`)
@@ -82,13 +104,15 @@ END`]
   try {
     const readings = solver.run(input)
     const columns = ['pH', 'temp', 'mu', 'Na', 'Cl', 'Ca', 'K', 'Mg', 'C(4)', 'S(6)']
+    if (titrating) columns.push('mass_H2O', 'charge')
     if (readings.length !== actions.length + 1 ||
         readings.some(row => columns.some(key => !Number.isFinite(row[key])))) {
       throw new Error('Incomplete PHREEQC selected output')
     }
     return {
       actions,
-      provenance: usesDilution ? { ...provenance, model: 'matter-lab-aqueous-2' } : provenance,
+      provenance: { ...provenance, model: titrating ? 'matter-lab-titration-1' :
+        usesDilution ? 'matter-lab-aqueous-2' : provenance.model },
       inputSha256: digest(input),
       readings,
     }

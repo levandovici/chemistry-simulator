@@ -63,6 +63,13 @@ button.element[aria-pressed=true] { color: white; background: #265447; border-co
 .bench-controls fieldset label { min-width: 0; flex: 1; }
 .bench-controls fieldset button { min-width: 132px; }
 #water-form { margin-top: 10px; }
+#titration-controls { display: flex; align-items: end; gap: 12px; }
+#titration-controls label { width: 140px; }
+#titration-controls button { flex: 0 0 auto; }
+.dose-curve { margin: 22px 0 0; max-width: 660px; }
+.dose-curve figcaption { font-weight: 650; }
+.dose-curve svg { display: block; width: 100%; margin-top: 8px; }
+.dose-curve text { font: 12px system-ui, sans-serif; fill: var(--muted); }
 .notebook, .archive-run { margin-top: 18px; }
 .notebook { padding: 18px 20px; }
 .notebook h2 { margin-bottom: 12px; }

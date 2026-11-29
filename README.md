@@ -26,6 +26,14 @@ The highlighted elements filter five soluble reagents: sodium chloride, sodium b
 
 The gas chamber uses ideal-gas equations to calculate pressure, density, and RMS molecular speed during a 20-second temperature ramp at fixed volume. Completed gas runs reopen from the same archive and export to CSV at one-second intervals.
 
+### Acid–base titration
+
+On a fresh bench, choose **Start acid–base titration**. The sample contains 2.500 mmol HCl in a nominal 25.00 mL. Dispense 0.100 M NaOH in measured increments and follow the pH curve. For readings just before, at, and after equivalence, dispense 24.90 mL, then 0.10 mL twice. The notebook records cumulative volume, and the archive reconstructs the curve from the saved doses and solver snapshots.
+
+The closed, isothermal model assigns 1 g of carrier water per nominal mL to each stock at 25 °C. It includes titrant dilution and ion activities. Stoichiometric equivalence is at 25.00 mL. The live plot marks this volume even when a dose skips it. Only the dots represent calculated samples.
+
+The regression compares six pH values to standalone USGS PHREEQC 3.8.6-17100 within 10⁻⁸ pH units. The reference deck in `test/titration-reference.pqi` equilibrates the full inventory independently at each cumulative dose using the same pinned `phreeqc.dat`. Each snapshot must conserve sodium and chloride within 10⁻¹¹ mol and have a charge residual below 10⁻¹¹ equivalents. At equivalence the computed pH is 6.9892. A separate check uses a ±0.05 pH window around the approximately neutral endpoint observed in HCl–NaOH titrations. [USGS PHREEQC release](https://www.usgs.gov/software/phreeqc-version-3) · [Metrohm experimental endpoint](https://www.metrohm.cn/en/applications/application-notes/aa-t-001-100/an-t-236.html)
+
 ## Deploy to Hostinger
 
 In hPanel, create a **Web App**, choose **Upload your files**, and select the release ZIP. You can also connect this repository. Use these settings for either source.

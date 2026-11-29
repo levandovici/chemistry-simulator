@@ -16,9 +16,9 @@
   </div></header>
   <main>
     <section id="aqueous">
-      <div class="intro"><div><h1>Aqueous bench</h1><p class="subtitle">Select an element, dispense a reagent, and measure the solution at equilibrium.</p></div></div>
+      <div class="intro"><div><h1>Aqueous bench</h1><p class="subtitle" id="aq-intro">Select an element, dispense a reagent, and measure the solution at equilibrium.</p></div><button id="start-titration" class="secondary" disabled>Start acid–base titration</button></div>
       <div class="aqueous-layout">
-        <section class="panel stockroom">
+        <section class="panel stockroom" id="stockroom">
           <div class="stock-heading"><h2>Periodic-table stockroom</h2><span class="stock-key">In stock</span></div>
           <div class="table-scroll" role="region" aria-label="Periodic table" tabindex="0"><div id="elements"></div></div>
           <form id="dose-form">
@@ -29,6 +29,15 @@
               <button class="primary" type="submit">Add to beaker</button>
             </fieldset>
           </form>
+        </section>
+        <section class="panel stockroom" id="titration-panel" hidden>
+          <h2>HCl–NaOH titration</h2>
+          <p>Dispense 0.100 M sodium hydroxide into 25.00 mL of 0.100 M hydrochloric acid at 25 °C.</p>
+          <form id="titration-form"><fieldset id="titration-controls" disabled><legend class="sr-only">Burette</legend>
+            <label>NaOH dose (mL)<input id="titrant-ml" type="number" min="0.01" max="25" step="0.01" value="5.00" required></label>
+            <button class="primary" type="submit">Dispense NaOH</button>
+          </fieldset></form>
+          <div id="live-curve"></div>
         </section>
         <section class="panel beaker-card">
           <div class="viewport-top"><h2>Bench beaker</h2><span>PHREEQC</span></div>
@@ -42,7 +51,7 @@
         </section>
       </div>
       <section class="panel notebook"><h2>Bench notebook</h2><div class="notebook-scroll"><table><thead><tr><th>Step</th><th>Bench action</th><th>pH</th><th>Temp. (°C)</th><th>Ionic strength (mol/kgw)</th></tr></thead><tbody id="aq-log"></tbody></table></div><p class="note" id="aq-totals"></p></section>
-      <details class="panel model-notes"><summary>Solution model and units</summary><p>The beaker starts with 1 kg of pure water at 25 °C. PHREEQC dissolves each formula amount completely and equilibrates aqueous species after every step using phreeqc.dat. The vessel is closed to gas exchange and mineral precipitation is excluded. Ionic strength is reported per kilogram of water (mol/kgw). Replay checks all saved readings, including dissolved element totals, at the solver’s selected-output precision.</p></details>
+      <details class="panel model-notes"><summary>Solution model and units</summary><p>The stockroom bench starts with 1 kg of pure water at 25 °C. The titration uses 25 g of starting water and 2.5 mmol HCl. Each nominal mL of titrant adds 0.100 mmol NaOH and 1 g carrier water. Both stocks are modeled at 25 °C throughout.</p><p>PHREEQC equilibrates aqueous species after every step using phreeqc.dat. The vessel is closed to gas exchange and mineral precipitation is excluded. Ionic strength is reported per kilogram of water (mol/kgw). Replay checks every snapshot at the solver’s selected-output precision.</p></details>
     </section>
     <section id="bench" hidden>
       <div class="intro"><div><p class="eyebrow">THERMODYNAMICS / GAS CHAMBER</p><h1>Gas chamber</h1><p class="subtitle">Explore how a gas responds to heating or cooling in a sealed vessel.</p></div><span class="model">Ideal gas model</span></div>

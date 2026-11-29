@@ -8,8 +8,12 @@ export const stocks = {
 }
 
 export const maxActions = 32
+// Both stocks are nominally 0.100 mol/L at 25 °C, with 1 g carrier water per mL.
+export const titration = { sampleMl: 25, mmolPerMl: 0.1 }
 
 export function describe(action) {
+  if (action.type === 'prepare-acid') return 'Prepare 25.00 mL of 0.100 M HCl'
+  if (action.type === 'titrate') return 'Dispense ' + action.ml + ' mL of 0.100 M NaOH'
   if (action.type === 'dilute') return 'Add ' + action.grams + ' g pure water at 25 °C'
   if (action.type === 'temperature') return 'Set temperature to ' + action.celsius + ' °C'
   return 'Add ' + action.mmol + ' mmol ' + stocks[action.stock].name.toLowerCase()

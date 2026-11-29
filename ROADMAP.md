@@ -53,4 +53,5 @@ Add a material to a running aqueous experiment, reproduce the result from the ac
 - Commit source, tests, the dependency lockfile, and model documentation. Keep generated release ZIPs and installed dependencies outside Git history.
 - Run a clean dependency install and npm test before packaging releases. Check scientific changes against documented reference cases and record the tolerance, solver version, and database version. Check changes to glassware and effects in a browser against the visual acceptance cases.
 - Keep browser asset query versions synchronized with `package.json` before packaging so cached module combinations cannot cross release boundaries.
+- Keep marketing assets marked `export-ignore` so deployment archives contain the application rather than promotional collateral.
 - Package each release from an identified commit. Keep the release version, commit ID, and verification results together so the uploaded build can be reproduced.

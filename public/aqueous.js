@@ -1,5 +1,6 @@
 import { describe, maxActions, stocks } from './stock.js'
 import { doseCurve, isTitration } from './titration.js'
+import { renderContents, solutionColor } from './contents.js'
 
 const get = id => document.getElementById(id)
 const prefix = 'matter-lab.aqueous.v1.'
@@ -16,6 +17,10 @@ const periods = [
 ]
 const names = { H: 'Hydrogen', C: 'Carbon', O: 'Oxygen', Na: 'Sodium', Mg: 'Magnesium',
   S: 'Sulfur', Cl: 'Chlorine', K: 'Potassium', Ca: 'Calcium' }
+const catalog = new Map(Object.entries(stocks))
+catalog.set('water', { name: 'Pure water', formula: 'H2O', elements: ['H', 'O'] })
+catalog.set('hcl', { name: 'Hydrochloric acid (titration sample)', formula: 'HCl', elements: ['H', 'Cl'] })
+catalog.set('naoh', { name: 'Sodium hydroxide (titrant)', formula: 'NaOH', elements: ['Na', 'O', 'H'] })
 let current = null
 let busy = false
 let saved = false
@@ -27,15 +32,40 @@ function node(tag, text, className) {
   return element
 }
 
-function selectElement(symbol) {
+function stockMode() {
+  const id = get('reagent').value
+  if (id === 'water') return 'water'
+  if (id === 'hcl' || id === 'naoh') return 'protocol'
+  return 'salt'
+}
+
+function configureDose() {
+  const mode = stockMode()
+  const dose = get('dose')
+  get('amount-field').hidden = dose.disabled = mode === 'protocol'
+  get('amount-unit').textContent = mode === 'water' ? 'Water at 25 °C (g)' : 'Amount (mmol)'
+  dose.min = mode === 'water' ? 1 : 0.01
+  dose.max = mode === 'water' ? 1000 : 10
+  if (dose.dataset.mode !== mode) dose.value = mode === 'water' ? 250 : 1
+  dose.dataset.mode = mode
+  get('dispense-stock').textContent = mode === 'protocol' ? 'Start acid–base titration' : mode === 'water' ? 'Dispense water' : 'Add to beaker'
+  setControls()
+}
+
+function selectElement(symbol, number) {
   for (const button of get('elements').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.symbol === symbol))
   }
-  get('element-tile').textContent = symbol
-  get('element-name').textContent = names[symbol]
-  const options = Object.entries(stocks).filter(([, stock]) => stock.elements.includes(symbol))
-  get('stock-count').textContent = options.length + (options.length === 1 ? ' stocked reagent' : ' stocked reagents')
+  get('all-stock').setAttribute('aria-pressed', String(!symbol))
+  get('element-tile').hidden = !symbol
+  get('element-tile').textContent = symbol || ''
+  get('element-name').textContent = symbol ? (names[symbol] || symbol) + ' · Atomic number ' + number : 'All stockroom supplies'
+  const options = [...catalog].filter(([, stock]) => !symbol || stock.elements.includes(symbol))
+  get('stock-count').textContent = options.length ? options.length + (options.length === 1 ? ' supply' : ' supplies') :
+    'No bench supply contains this element.'
+  get('dose-controls').hidden = options.length === 0
   get('reagent').replaceChildren(...options.map(([id, stock]) => new Option(stock.name + ' · ' + stock.formula, id)))
+  configureDose()
 }
 
 function renderTable() {
@@ -47,26 +77,24 @@ function renderTable() {
       if (symbol === '.') return
       const range = symbol.startsWith('*')
       const available = Object.hasOwn(names, symbol)
-      const cell = node(available ? 'button' : 'span', undefined, 'element')
+      const cell = node(range ? 'span' : 'button', undefined, 'element')
       cell.style.gridArea = (row + 1) + ' / ' + (column + 1)
       if (range) {
         cell.textContent = row === 5 ? '57–71' : '89–103'
         cell.classList.add('range')
         number += 15
       } else {
-        cell.append(node('small', number++), node('b', symbol))
-        if (available) {
-          cell.dataset.symbol = symbol
-          cell.setAttribute('aria-label', names[symbol] + ' reagents')
-          cell.addEventListener('click', () => selectElement(symbol))
-        } else {
-          cell.title = symbol + ' · no stocked reagent'
-        }
+        const atomicNumber = number++
+        cell.append(node('small', atomicNumber), node('b', symbol))
+        cell.classList.toggle('in-stock', available)
+        cell.dataset.symbol = symbol
+        cell.setAttribute('aria-label', available ? names[symbol] + ' reagents' : symbol + ' · atomic number ' + atomicNumber)
+        cell.addEventListener('click', () => selectElement(symbol, atomicNumber))
       }
       get('elements').append(cell)
     })
   })
-  selectElement('Na')
+  selectElement(null)
 }
 
 async function solve(actions) {
@@ -86,6 +114,8 @@ function setControls() {
   }
   get('start-titration').disabled = busy || !current || (current.actions.length > 0 && !saved)
   get('start-titration').title = current?.actions.length && !saved ? 'Save this run or choose New run to start a titration.' : ''
+  get('dispense-stock').disabled = stockMode() === 'protocol' && get('start-titration').disabled
+  get('dispense-stock').title = stockMode() === 'protocol' ? get('start-titration').title : ''
   get('titration-controls').disabled = busy || !titrating || full
   get('aq-reset').disabled = busy
   get('aq-save').disabled = busy || !current?.actions.length || saved
@@ -134,6 +164,10 @@ async function update(actions) {
     get('aq-ph').textContent = reading.pH.toFixed(3)
     get('aq-temp').textContent = Number(reading.temp.toFixed(2))
     get('aq-totals').textContent = dissolvedTotals(reading)
+    renderContents(get('beaker-contents'), next)
+    const color = solutionColor(next)
+    get('solution-color').textContent = 'Solution · ' + color
+    get('sample-glass').setAttribute('aria-label', color + ' aqueous solution in a glass beaker')
     get('aq-mu').textContent = reading.mu.toPrecision(3)
     get('heat').value = Number(reading.temp.toFixed(2))
     current = next
@@ -164,6 +198,9 @@ function archiveCard(run) {
     node('p', new Date(run.date).toLocaleString() + ' · Final pH ' + run.readings.at(-1).pH.toFixed(3)))
   const verify = node('button', 'Replay and verify', 'secondary')
   const message = node('p', undefined, 'verify-result')
+  const inventory = node('div')
+  if (run.contents) renderContents(inventory, run)
+  else inventory.textContent = 'Replay this run to calculate the final beaker contents.'
   message.setAttribute('role', 'status')
   verify.onclick = async () => {
     verify.disabled = true
@@ -174,7 +211,10 @@ function archiveCard(run) {
         message.textContent = 'Verification failed. The model, database, engine, or generated input has changed.'
       } else if (!sameValues(run.readings, fresh.readings)) {
         message.textContent = 'Verification failed. The recalculated readings differ from the saved run.'
+      } else if (run.reportedInputSha256 && (run.reportedInputSha256 !== fresh.reportedInputSha256 || !sameValues(run.contents, fresh.contents))) {
+        message.textContent = 'Verification failed. The beaker contents or reporting input differs from the saved run.'
       } else {
+        renderContents(inventory, fresh)
         message.textContent = 'Verified · All ' + fresh.readings.length + ' snapshots match exactly, including the starting water.'
       }
     } catch (error) {
@@ -192,6 +232,7 @@ function archiveCard(run) {
     node('p', dissolvedTotals(run.readings.at(-1))),
     node('p', run.provenance.engine + ' · ' + run.provenance.database))
   if (isTitration(run)) details.append(doseCurve(run))
+  details.append(node('h3', 'Final beaker contents'), inventory)
   box.append(header, message, details)
   return box
 }
@@ -223,6 +264,9 @@ export function renderAqueousArchive() {
 
 export function initAqueous(refreshArchive) {
   renderTable()
+  get('all-stock').onclick = () => selectElement(null)
+  get('reagent').onchange = configureDose
+  get('backdrop').onchange = () => { get('beaker-stage').dataset.backdrop = get('backdrop').value }
   get('start-titration').onclick = () => update([{ type: 'prepare-acid' }])
   get('titration-form').onsubmit = event => {
     event.preventDefault()
@@ -230,7 +274,11 @@ export function initAqueous(refreshArchive) {
   }
   get('dose-form').onsubmit = event => {
     event.preventDefault()
-    update([...current.actions, { type: 'add', stock: get('reagent').value, mmol: get('dose').valueAsNumber }])
+    const mode = stockMode()
+    if (mode === 'protocol') return update([{ type: 'prepare-acid' }])
+    const amount = get('dose').valueAsNumber
+    const action = mode === 'water' ? { type: 'dilute', grams: amount } : { type: 'add', stock: get('reagent').value, mmol: amount }
+    update([...current.actions, action])
   }
   get('heat-form').onsubmit = event => {
     event.preventDefault()

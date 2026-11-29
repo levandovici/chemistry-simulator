@@ -5,6 +5,36 @@ import { maxActions, stocks, titration } from './public/stock.js'
 
 const asset = path => readFile(new URL(import.meta.resolve('phreeqc_yldev/dist/' + path)))
 const digest = data => createHash('sha256').update(data).digest('hex')
+// SYS returns all species active in this calculation, including trace species.
+// "elements" also returns redox subtotals, which are excluded from atom totals below.
+const contentsReport = `USER_PUNCH 1
+-headings species_list element_list water_mol water_kg
+-start
+10 total = SYS("aq", n, names$, kinds$, amounts)
+20 list$ = ""
+30 FOR i = 1 TO n
+40 IF amounts(i) > 0 THEN list$ = list$ + names$(i) + "=" + STR_E$(amounts(i),20,12) + "|"
+50 NEXT i
+60 PUNCH list$
+70 total = SYS("elements", n, names$, kinds$, amounts)
+80 list$ = ""
+90 FOR i = 1 TO n
+100 IF amounts(i) > 0 THEN list$ = list$ + names$(i) + "=" + STR_E$(amounts(i),20,12) + "|"
+110 NEXT i
+120 PUNCH list$, TOTMOLE("water"), TOT("water")
+-end`
+
+function parseAmounts(list) {
+  const result = {}
+  for (const entry of list.split('|').filter(Boolean)) {
+    const [name, amount] = entry.split('=')
+    const moles = Number(amount)
+    if (!name || !Number.isFinite(moles) || moles <= 0) throw new Error('Invalid PHREEQC inventory')
+    result[name] = moles
+  }
+  return result
+}
+
 let model
 async function loadModel() {
   const [database, binary] = await Promise.all([asset('database/phreeqc.dat'), asset('phreeqc.wasm')])
@@ -95,6 +125,7 @@ END`]
     blocks.push(`USE solution 1\n${change}\nSAVE solution 1\nEND`)
   }
   const input = blocks.join('\n') + '\n'
+  const reportedInput = contentsReport + '\n' + input
   model ??= loadModel().catch(error => {
     model = undefined
     throw error
@@ -102,18 +133,27 @@ END`]
   const { database, provenance } = await model
   const solver = await PhreeqC.create(database)
   try {
-    const readings = solver.run(input)
+    const output = solver.run(reportedInput)
+    const readings = output.map(({ species_list, element_list, water_mol, water_kg, ...reading }) => reading)
     const columns = ['pH', 'temp', 'mu', 'Na', 'Cl', 'Ca', 'K', 'Mg', 'C(4)', 'S(6)']
     if (titrating) columns.push('mass_H2O', 'charge')
     if (readings.length !== actions.length + 1 ||
         readings.some(row => columns.some(key => !Number.isFinite(row[key])))) {
       throw new Error('Incomplete PHREEQC selected output')
     }
+    const last = output.at(-1)
+    if (!(last.water_mol > 0 && last.water_kg > 0)) throw new Error('Missing solvent inventory')
+    const speciesMol = parseAmounts(last.species_list)
+    speciesMol.H2O = last.water_mol
+    const elementsMol = Object.fromEntries(Object.entries(parseAmounts(last.element_list))
+      .filter(([name]) => /^[A-Z][a-z]?$/.test(name)))
     return {
       actions,
       provenance: { ...provenance, model: titrating ? 'matter-lab-titration-1' :
         usesDilution ? 'matter-lab-aqueous-2' : provenance.model },
       inputSha256: digest(input),
+      reportedInputSha256: digest(reportedInput),
+      contents: { speciesMol, elementsMol, waterKg: last.water_kg },
       readings,
     }
   } finally {

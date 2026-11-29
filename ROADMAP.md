@@ -36,6 +36,8 @@ Add a material to a running aqueous experiment, reproduce the result from the ac
 
 ## M1a. Scientific beaker optics and contact effects
 
+**Implemented initial inventory and inspection controls:** the complete periodic table is browsable with stocked elements highlighted, the stockroom exposes pure water and titration supplies, the bench records final element/species inventories, supported solutions carry a qualitative colorless label, and the beaker offers a white inspection backdrop. Spectral color, calibrated vessel geometry, turbidity, precipitation appearance, pour dynamics, and contact-time effects remain open below.
+
 - Use a neutral viewing background and calibrated vessel geometry. Derive liquid height from volume and vessel cross-section. Show the meniscus, refraction, and graduations. Record vessel type and viewing conditions with reference samples.
 - Give each periodic-table entry an appearance reference for documented forms. Store phase, allotrope, surface condition, and temperature with each reference. Elements with limited appearance data explicitly show that gap.
 - Derive supported solution colors from dissolved species and their concentrations. Use measured absorption spectra and Beer-Lambert transmission for clear solutions within the validated range. Account for the optical path and lighting. Model scattering separately where measured turbidity data exists. Keep color qualitative or unspecified when the required data is absent.

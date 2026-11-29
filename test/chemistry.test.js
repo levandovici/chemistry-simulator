@@ -82,6 +82,30 @@ test('titration agrees with the standalone USGS reference and conserves charge a
   assert.deepEqual(await calculate(JSON.parse(JSON.stringify(actions))), run)
 })
 
+test('the final beaker inventory reports species, elements, and solvent mass', async () => {
+  const diluted = await calculate([
+    { type: 'add', stock: 'nacl', mmol: 1 },
+    { type: 'dilute', grams: 250 },
+  ])
+  assert.equal(diluted.contents.elementsMol.Na, 0.001)
+  assert.equal(diluted.contents.elementsMol.Cl, 0.001)
+  assert.equal(diluted.contents.speciesMol['Na+'], 0.001)
+  assert.ok(Math.abs(diluted.contents.speciesMol['Cl-'] + diluted.contents.speciesMol.HCl - 0.001) < 1e-12)
+  assert.ok(Math.abs(diluted.contents.waterKg - 1.25) < 1e-8)
+  assert.ok(Math.abs(diluted.contents.speciesMol.H2O / diluted.contents.waterKg - 55.506) < 0.001)
+
+  const bicarbonate = await calculate([{ type: 'add', stock: 'nahco3', mmol: 1 }])
+  assert.equal(bicarbonate.contents.elementsMol.Na, 0.001)
+  assert.ok(Math.abs(bicarbonate.contents.elementsMol.C - 0.001) < 1e-12)
+  assert.ok(Object.keys(bicarbonate.contents.elementsMol).every(name => /^[A-Z][a-z]?$/.test(name)))
+  assert.ok(Object.keys(bicarbonate.contents.speciesMol).length > 5)
+
+  const archived = JSON.parse(JSON.stringify(diluted))
+  const replay = await calculate(archived.actions)
+  assert.deepEqual(replay.contents, archived.contents)
+  assert.equal(replay.reportedInputSha256, archived.reportedInputSha256)
+})
+
 test('the fixed titration protocol rejects incompatible operations and invalid doses', async () => {
   const acid = { type: 'prepare-acid' }
   for (const actions of [[{ type: 'titrate', ml: 1 }], [acid, acid], [{ type: 'dilute', grams: 5 }, acid],

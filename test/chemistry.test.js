@@ -4,6 +4,21 @@ import { readFile } from 'node:fs/promises'
 import PhreeqC from 'phreeqc_yldev'
 import { calculate, InvalidExperiment } from '../chemistry.js'
 import { stocks } from '../public/stock.js'
+import { meetsDilutionTarget, meetsEndpointTarget, meetsCrystalTarget } from '../public/milestones.js'
+
+test('achievement targets require a diluted salt and a measured endpoint', async () => {
+  const dose = { type: 'add', stock: 'nacl', mmol: 1 }
+  const water = { type: 'dilute', grams: 500 }
+  const run = await calculate([dose, water])
+  assert.ok(meetsDilutionTarget(run))
+  assert.equal(meetsDilutionTarget(await calculate([water, dose])), false)
+  run.readings.at(-1).Cl += 2e-10
+  assert.equal(meetsDilutionTarget(run), false)
+  const acid = { type: 'prepare-acid' }
+  const base = ml => ({ type: 'titrate', ml })
+  assert.ok(meetsEndpointTarget(await calculate([acid, base(25), base(1)])))
+  assert.equal(meetsEndpointTarget(await calculate([acid, base(24), base(2)])), false)
+})
 
 async function batchReference(input) {
   const database = (await readFile(new URL(import.meta.resolve('phreeqc_yldev/dist/database/phreeqc.dat')))).toString('utf8')
@@ -125,6 +140,12 @@ test('equilibrium solids precipitate, are inventoried, and redissolve', async ()
     { type: 'add', stock: 'cacl2', mmol: 1 },
   ])
   const calcite = mixed.contents.solidsMol.Calcite
+  assert.equal(meetsCrystalTarget(mixed), false)
+  assert.equal(meetsCrystalTarget({ ...mixed, crystalPrediction: 'Gypsum' }), false)
+  const predicted = { ...mixed, crystalPrediction: 'Calcite' }
+  assert.ok(meetsCrystalTarget(JSON.parse(JSON.stringify(predicted))))
+  assert.equal(meetsCrystalTarget({ ...predicted, actions: mixed.actions.toReversed() }), false)
+  assert.equal(meetsCrystalTarget({ ...predicted, contents: { solidsMol: { Calcite: calcite + 2e-11 } } }), false)
   const calciteReference = await batchReference(`SELECTED_OUTPUT 1
  -reset false
  -high_precision true

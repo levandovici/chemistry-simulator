@@ -21,6 +21,8 @@ Build the periodic-table stockroom and runtime bench. Start with dilution, titra
 
 Unlocks persist with the experiment archive. Scientific targets determine progression.
 
+The bench now derives First Mix and Endpoint Found from saved aqueous runs, including older records. First Mix checks sodium and chloride molalities after a NaCl dilution against the salt dose divided by the water mass, within 1e-10 mol/kg water. It unlocks the titration target. Endpoint Found requires a saved dose curve with a measured pH within 0.02 of the equivalence reference (6.98918). Free experimentation remains available throughout. A verified replay unlocks final-reading comparison. Endpoint Found unlocks Crystal Finder. A prediction made before dosing and saved with the two-step calcite reference batch unlocks its product card when the mineral matches and the amount is within 1e-11 mol of the batch reference. The card reports modeled yield and an unranked market status. Sourced market comparisons remain open.
+
 ## M3. Global market benchmark rankings
 
 Rank verified outputs by USD per kilogram of the matching saleable grade. Add a separate batch benchmark estimate based on the modeled recovered product mass at that grade. For solutions, use a matching concentration and price basis. Rank only comparable products. Record material identity, grade, quote type, market, original currency and unit, source, and quote date. Display stale prices with their date. Keep unmatched products unranked and preserve a dated price snapshot with each saved comparison. Market changes affect rankings without changing unlocks.

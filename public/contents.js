@@ -1,9 +1,9 @@
 import { stocks, titration } from './stock.js?v=1.4.0'
 
 const colorlessStocks = new Set(['nacl', 'nahco3', 'cacl2', 'kcl', 'mgso4'])
-const solidNames = {
-  Calcite: 'Calcium carbonate · calcite (CaCO₃)',
-  Gypsum: 'Calcium sulfate dihydrate · gypsum (CaSO₄·2H₂O)',
+const minerals = {
+  Calcite: { label: 'Calcium carbonate · calcite (CaCO₃)', gramsPerMol: 100.086 },
+  Gypsum: { label: 'Calcium sulfate dihydrate · gypsum (CaSO₄·2H₂O)', gramsPerMol: 172.17 },
 }
 
 export function solutionColor(run) {
@@ -64,7 +64,12 @@ export function renderContents(container, run) {
   const solidPanel = el('div')
   solidPanel.append(el('h4', 'Precipitated solids'))
   if (solids.length) {
-    solidPanel.append(quantityList(solids.map(([name, amount]) => [solidNames[name] || name + ' (solid)', mol(amount)])))
+    solidPanel.append(quantityList(solids.map(([name, amount]) => {
+      const mineral = minerals[name]
+      if (!mineral) return [name + ' (solid)', mol(amount)]
+      const milligrams = amount * mineral.gramsPerMol * 1000
+      return [mineral.label, mol(amount) + ' · ' + Number(milligrams.toPrecision(5)) + ' mg']
+    })))
   } else {
     const none = el('p', 'None at equilibrium')
     none.className = 'note'

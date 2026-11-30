@@ -13,6 +13,7 @@ const assets = new Map([
   ['/contents.js', ['contents.js', 'text/javascript']],
   ['/stock.js', ['stock.js', 'text/javascript']],
   ['/titration.js', ['titration.js', 'text/javascript']],
+  ['/milestones.js', ['milestones.js', 'text/javascript']],
   ['/aqueous.css', ['aqueous.css', 'text/css']],
 ])
 

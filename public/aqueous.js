@@ -1,9 +1,11 @@
 import { describe, maxActions, stocks } from './stock.js?v=1.4.0'
 import { doseCurve, isTitration } from './titration.js?v=1.4.0'
 import { renderContents, solutionColor } from './contents.js?v=1.4.0'
+import { meetsDilutionTarget, meetsEndpointTarget, meetsCrystalTarget } from './milestones.js?v=1.4.0'
 
 const get = id => document.getElementById(id)
 const prefix = 'matter-lab.aqueous.v1.'
+const reproducibleKey = 'matter-lab.achievement.reproducible-result'
 const periods = [
   'H . . . . . . . . . . . . . . . . He',
   'Li Be . . . . . . . . . . B C N O F Ne',
@@ -107,6 +109,7 @@ async function solve(actions) {
 }
 
 function setControls() {
+  get('crystal-prediction').disabled = busy || !current || current.actions.length > 0
   const full = current?.actions.length >= maxActions
   const titrating = isTitration(current)
   for (const id of ['dose-controls', 'heat-controls', 'water-controls']) {
@@ -172,6 +175,7 @@ async function update(actions) {
     get('aq-mu').textContent = reading.mu.toPrecision(3)
     get('heat').value = Number(reading.temp.toFixed(2))
     current = next
+    if (!actions.length || titrating) get('crystal-prediction').value = ''
     saved = false
     get('aq-status').textContent = actions.length === maxActions ? 'Step limit reached. Save this run.' :
       actions.length ? 'Equilibrium calculated for step ' + actions.length + '.' : 'Ready · 1 kg of pure water'
@@ -196,7 +200,7 @@ function sameValues(a, b) {
     Object.keys(a).every(key => Object.hasOwn(b, key) && sameValues(a[key], b[key]))
 }
 
-function archiveCard(run) {
+function archiveCard(run, onVerified) {
   const rows = journalRows(run)
   const box = node('section', undefined, 'panel archive-run')
   const header = node('div', undefined, 'record')
@@ -223,6 +227,7 @@ function archiveCard(run) {
       } else {
         renderContents(inventory, fresh)
         message.textContent = 'Verified · All ' + fresh.readings.length + ' snapshots match exactly, including the starting water.'
+        onVerified()
       }
     } catch (error) {
       message.textContent = 'Replay failed. ' + error.message
@@ -239,6 +244,7 @@ function archiveCard(run) {
     node('p', dissolvedTotals(run.readings.at(-1))),
     node('p', run.provenance.engine + ' · ' + run.provenance.database))
   if (isTitration(run)) details.append(doseCurve(run))
+  if (run.crystalPrediction) details.append(node('p', 'Predicted solid · ' + run.crystalPrediction))
   details.append(node('h3', 'Final beaker contents'), inventory)
   box.append(header, message, details)
   return box
@@ -250,16 +256,77 @@ export function renderAqueousArchive() {
   let count = 0
   try {
     const entries = []
+    const comparison = node('section', undefined, 'panel')
+    function showComparison() {
+      if (comparison.childElementCount) return
+      comparison.append(node('h2', 'Reproducible Result'), node('p', 'A saved aqueous run passed replay verification.'))
+      if (entries.length < 2) {
+        comparison.append(node('p', 'Save a second aqueous run to compare final readings.'))
+        return
+      }
+      const selectors = ['First run', 'Second run'].map((label, index) => {
+        const field = node('label', label)
+        const select = node('select')
+        for (const { run } of entries) {
+          select.append(node('option', new Date(run.date).toLocaleString() + ' · ' +
+            (isTitration(run) ? 'Titration' : 'Aqueous bench') + ' · ' + run.actions.length + ' steps'))
+        }
+        select.selectedIndex = index
+        field.append(select)
+        comparison.append(field)
+        return select
+      })
+      const table = node('table')
+      function compare() {
+        const readings = selectors.map(select => entries[select.selectedIndex].run.readings.at(-1))
+        table.replaceChildren()
+        const header = table.createTHead().insertRow()
+        for (const title of ['Final reading', 'First run', 'Second run']) header.append(node('th', title))
+        const body = table.createTBody()
+        for (const [label, key, format] of [['pH', 'pH', v => v.toFixed(4)], ['Temperature (°C)', 'temp', v => v.toFixed(2)],
+          ['Ionic strength (mol/kg water)', 'mu', v => v.toPrecision(5)]]) {
+          body.insertRow().append(node('th', label), ...readings.map(r => node('td', format(r[key]))))
+        }
+      }
+      selectors.forEach(select => { select.onchange = compare })
+      compare()
+      comparison.append(table)
+    }
+    function unlockComparison() {
+      showComparison()
+      comparison.hidden = false
+      try {
+        localStorage.setItem(reproducibleKey, '1')
+      } catch {
+        comparison.append(node('p', 'Browser storage could not save this achievement.'))
+      }
+    }
     let damaged = false
     for (const key of Object.keys(localStorage).filter(key => key.startsWith(prefix))) {
       try {
         const run = JSON.parse(localStorage.getItem(key))
-        entries.push({ date: run.date, card: archiveCard(run) })
+        entries.push({ run, card: archiveCard(run, unlockComparison) })
       } catch {
         damaged = true
       }
     }
-    entries.sort((a, b) => b.date.localeCompare(a.date))
+    entries.sort((a, b) => b.run.date.localeCompare(a.run.date))
+    const firstMix = entries.some(({ run }) => meetsDilutionTarget(run))
+    const endpoint = firstMix && entries.some(({ run }) => meetsEndpointTarget(run))
+    const crystal = endpoint && entries.find(({ run }) => meetsCrystalTarget(run))
+    get('crystal-challenge').hidden = !endpoint
+    get('calcite-card').hidden = !crystal
+    if (crystal) get('calcite-yield').textContent = 'Modeled yield · ' +
+      (crystal.run.contents.solidsMol.Calcite * 1e6).toFixed(5) + ' µmol in the saved reference batch.'
+    get('milestone-progress').textContent = crystal ? 'Crystal Finder earned. Open the calcite product card to inspect your result.' :
+      endpoint ? 'Endpoint Found earned. The Crystal Finder challenge is open.' :
+      firstMix ? 'First Mix earned. For Endpoint Found, sample pH 6.98918 ± 0.02 during the HCl–NaOH titration and save the curve.' :
+      'First Mix: add sodium chloride to pure water, dilute with water, then save. Both dissolved totals must match the calculated molality within 1 × 10⁻¹⁰ mol/kg water.'
+    if (entries.length) {
+      if (localStorage.getItem(reproducibleKey) === '1') showComparison()
+      list.append(comparison)
+      comparison.hidden = !comparison.childElementCount
+    }
     list.append(...entries.map(item => item.card))
     count = entries.length
     if (damaged) list.append(node('p', 'Some stored aqueous runs could not be read.'))
@@ -299,11 +366,16 @@ export function initAqueous(refreshArchive) {
   get('aq-save').onclick = () => {
     if (!current?.actions.length || saved || busy) return
     const run = { ...current, date: new Date().toISOString() }
+    const prediction = get('crystal-prediction').value
+    if (prediction && !get('crystal-challenge').hidden) run.crystalPrediction = prediction
     try {
       const id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
       localStorage.setItem(prefix + id, JSON.stringify(run))
       saved = true
       get('aq-status').textContent = 'Run saved. Open the archive to replay it.'
+      if (run.crystalPrediction) get('aq-status').textContent = meetsCrystalTarget(run) ?
+        'Run saved. Your prediction and the calcite amount match the reference.' :
+        'Run saved. Crystal Finder requires the two reference doses, the correct mineral, and its reference yield. Start a new run to try again.'
       setControls()
       refreshArchive()
     } catch {

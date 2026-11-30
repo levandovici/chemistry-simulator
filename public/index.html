@@ -29,6 +29,16 @@
   <main>
     <section id="aqueous">
       <div class="intro"><div><h1>Aqueous bench</h1><p class="subtitle" id="aq-intro">Select an element, dispense a reagent, and measure the solution at equilibrium.</p></div><button id="start-titration" class="secondary" disabled>Start acid–base titration</button></div>
+      <p id="milestone-progress" role="status"></p>
+      <section id="crystal-challenge" class="panel" hidden>
+        <h2>Crystal Finder</h2>
+        <p>Start with a fresh beaker. Predict the solid, then add 1 mmol sodium bicarbonate followed by 1 mmol calcium chloride. Save the two-step run to check your prediction.</p>
+        <label>Predicted solid <select id="crystal-prediction"><option value="">Choose before dosing</option><option>Calcite</option><option>Gypsum</option><option>Neither</option></select></label>
+      </section>
+      <details id="calcite-card" class="panel" hidden><summary>Calcite product card</summary>
+        <p>Calcium carbonate (CaCO₃) · equilibrium solid</p>
+        <p id="calcite-yield"></p><p>Market status · Unranked. The simulation does not establish a saleable grade.</p>
+      </details>
       <div class="aqueous-layout">
         <section class="panel stockroom" id="stockroom">
           <div class="stock-heading"><h2>Periodic-table stockroom</h2><div class="stock-heading"><span class="stock-key">In stock</span><button type="button" id="all-stock" class="secondary">All supplies</button></div></div>
